@@ -45,60 +45,63 @@ export function RoomHeader({
     }
   }
 
+  const theme = MODE_THEMES[snapshot.mode];
+
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-slate-800 pb-4">
+    <header className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/50 px-4 py-3 backdrop-blur">
       <button
         onClick={() => router.push('/')}
-        className="text-sm font-bold tracking-tight text-slate-300 transition hover:text-white"
+        className="text-base font-black tracking-tight transition hover:opacity-80"
+        title="Retour à l’accueil"
       >
-        Torneo del Poder
-      </button>
-
-      <button
-        onClick={copyCode}
-        className="group flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-1.5"
-        title="Copy room code"
-      >
-        <span className="text-xs text-slate-500">CODE</span>
-        <span className="font-mono text-lg font-bold tracking-widest text-brand-200">
-          {snapshot.code}
-        </span>
-        <span className="text-xs text-slate-500 group-hover:text-slate-300">
-          {copied ? 'Copied!' : 'Copy'}
+        <span
+          className="bg-clip-text text-transparent"
+          style={{ backgroundImage: `linear-gradient(90deg, ${theme.gradient.join(', ')})` }}
+        >
+          Torneo del Poder
         </span>
       </button>
 
       <span
-        className={cn(
-          'rounded-full px-2.5 py-1 text-xs font-bold text-white shadow',
-          MODE_THEMES[snapshot.mode].badgeClass,
-        )}
-        title={MODE_THEMES[snapshot.mode].tagline}
+        className={cn('rounded-full px-2.5 py-1 text-xs font-bold text-white shadow', theme.badgeClass)}
+        title={theme.tagline}
       >
-        {MODE_THEMES[snapshot.mode].emoji} {MODE_THEMES[snapshot.mode].label}
+        {theme.emoji} {theme.label}
       </span>
 
+      <button
+        onClick={copyCode}
+        className="group flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3 py-1.5 transition hover:border-white/20"
+        title="Copier le code de la room"
+      >
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Code</span>
+        <span className="font-mono text-lg font-bold tracking-widest text-white">{snapshot.code}</span>
+        <span className="text-xs text-slate-500 group-hover:text-slate-300">
+          {copied ? 'Copié !' : 'Copier'}
+        </span>
+      </button>
+
       <Button size="sm" variant="secondary" onClick={copyInviteLink}>
-        {linkCopied ? '✓ Link copied' : '🔗 Copy invite link'}
+        {linkCopied ? '✓ Lien copié' : '🔗 Lien d’invitation'}
       </Button>
 
       <div className="ml-auto flex items-center gap-3">
         <span
           className={cn(
-            'flex items-center gap-1.5 text-xs',
+            'flex items-center gap-1.5 text-xs font-medium',
             connected ? 'text-emerald-300' : 'text-amber-300',
           )}
         >
           <span
             className={cn(
               'h-2 w-2 rounded-full',
-              connected ? 'bg-emerald-400' : 'animate-pulse bg-amber-400',
+              connected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'animate-pulse bg-amber-400',
             )}
           />
-          {connected ? 'Live' : 'Reconnecting…'}
+          {connected ? 'En direct' : 'Reconnexion…'}
         </span>
         <Button size="sm" variant="ghost" onClick={onLeave}>
-          Leave
+          Quitter
         </Button>
       </div>
     </header>

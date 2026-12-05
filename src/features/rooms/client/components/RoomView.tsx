@@ -1,8 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Card } from '@/shared/components/ui';
-import { Spinner } from '@/shared/components/ui';
+import { Card, SectionLabel, Spinner } from '@/shared/components/ui';
+import Aurora from '@/shared/components/reactbits/Backgrounds/Aurora';
+import { MODE_THEMES } from '@/features/teams/client/modeTheme';
+import type { GameMode } from '@/features/teams/domain/teams';
 import { useRoomSocket } from '../useRoomSocket';
 import { clearSession } from '../session';
 import { emitAck } from '../socket';
@@ -27,13 +29,13 @@ export function RoomView({ roomId }: { roomId: string }) {
     return (
       <Centered>
         <Card className="max-w-md p-8 text-center">
-          <h2 className="text-lg font-semibold">Room closed</h2>
+          <h2 className="text-lg font-semibold">Room fermée</h2>
           <p className="mt-2 text-sm text-slate-400">{closed}</p>
           <button
             onClick={() => router.push('/')}
             className="mt-5 text-sm font-medium text-brand-300 hover:text-brand-200"
           >
-            ← Back home
+            ← Retour à l’accueil
           </button>
         </Card>
       </Centered>
@@ -45,7 +47,7 @@ export function RoomView({ roomId }: { roomId: string }) {
       <Centered>
         <div className="flex items-center gap-3 text-slate-400">
           <Spinner className="h-5 w-5" />
-          {connected ? 'Joining room…' : 'Connecting…'}
+          {connected ? 'Connexion à la room…' : 'Connexion…'}
         </div>
       </Centered>
     );
@@ -54,7 +56,9 @@ export function RoomView({ roomId }: { roomId: string }) {
   const isAdmin = snapshot.adminId === participantId;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-5">
+    <main className="relative min-h-screen overflow-hidden">
+      <ModeBackdrop mode={snapshot.mode} />
+      <div className="relative mx-auto max-w-6xl px-4 py-5">
       <RoomHeader snapshot={snapshot} connected={connected} onLeave={leave} />
 
       {notices.length > 0 && (
@@ -85,9 +89,9 @@ export function RoomView({ roomId }: { roomId: string }) {
             <MatchStage snapshot={snapshot} controller={controller} isAdmin={isAdmin} />
             {(isAdmin || snapshot.settings.bracketVisibleToAll) && (
               <section>
-                <h3 className="mb-3 text-sm font-semibold text-slate-300">
-                  Bracket{!snapshot.settings.bracketVisibleToAll && isAdmin ? ' (admin)' : ''}
-                </h3>
+                <SectionLabel className="mb-3">
+                  Tableau{!snapshot.settings.bracketVisibleToAll && isAdmin ? ' · visible par toi seul' : ''}
+                </SectionLabel>
                 <Bracket tournament={snapshot.tournament} />
               </section>
             )}
@@ -98,6 +102,7 @@ export function RoomView({ roomId }: { roomId: string }) {
           <>
             <WinnerScreen
               tournament={snapshot.tournament}
+              mode={snapshot.mode}
               isAdmin={isAdmin}
               onNewRoom={() => {
                 clearSession();
@@ -105,13 +110,30 @@ export function RoomView({ roomId }: { roomId: string }) {
               }}
             />
             <section>
-              <h3 className="mb-3 text-sm font-semibold text-slate-300">Final bracket</h3>
+              <SectionLabel className="mb-3">Tableau final</SectionLabel>
               <Bracket tournament={snapshot.tournament} />
             </section>
           </>
         )}
       </div>
+      </div>
     </main>
+  );
+}
+
+/** The home page's mode-tinted aurora, softer, behind the room header. */
+function ModeBackdrop({ mode }: { mode: GameMode }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 top-0 h-[22rem] opacity-40"
+      style={{
+        maskImage: 'linear-gradient(to bottom, black 30%, transparent)',
+        WebkitMaskImage: 'linear-gradient(to bottom, black 30%, transparent)',
+      }}
+      aria-hidden
+    >
+      <Aurora colorStops={MODE_THEMES[mode].gradient} amplitude={0.9} blend={0.5} />
+    </div>
   );
 }
 

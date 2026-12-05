@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Participant } from '@/shared/types/room';
-import { Button, Card } from '@/shared/components/ui';
+import { Button, Card, SectionLabel } from '@/shared/components/ui';
 import {
   membersByTeam,
   TEAM_PALETTE,
@@ -58,8 +58,8 @@ export function DuoPanel({
     <Card className="space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">Les duos</h3>
-          <p className="text-xs text-slate-400">
+          <SectionLabel>Les duos</SectionLabel>
+          <p className="mt-1 text-xs text-slate-400">
             Un duo = un bulletin partagé. L’un ou l’autre peut voter pour les deux.
           </p>
         </div>

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Torneo del Poder — Music Tournaments',
+  title: 'Torneo del Poder — Tournois musicaux',
   description:
     'Create real-time music tournaments from YouTube & Spotify. Vote live, no random byes — a fair Sudden Death round balances any playlist.',
 };

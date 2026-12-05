@@ -91,8 +91,12 @@ The tournament engine — the heart of the product — is pure and exhaustively
 tested. The room/multiplayer flow and import helpers are covered too.
 
 ```bash
-npm test          # 100+ unit tests
+npm test          # 150+ unit tests
 npm run typecheck # strict TypeScript, no errors
+
+# Optional: also run the Postgres integration tests (archive + history deletion).
+# They TRUNCATE tables — point this at a throwaway database.
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/torneo_test npm test
 ```
 
 Highlights:

@@ -31,13 +31,13 @@ export function TieBreakPanel({
 
   return (
     <Card className="border-amber-700/40 bg-amber-950/20 p-4">
-      <h3 className="text-sm font-semibold text-amber-200">It’s a tie!</h3>
+      <h3 className="text-sm font-semibold text-amber-200">Égalité !</h3>
       <p className="mt-1 text-xs text-amber-100/70">
-        As the admin, choose how to break it. Nothing is decided automatically.
+        En tant qu’admin, choisis comment départager. Rien n’est décidé automatiquement.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <Button variant="secondary" loading={busy} onClick={() => resolve({ method: 'coin-flip' })}>
-          🪙 Coin flip
+          🪙 Pile ou face
         </Button>
         <Button
           variant="secondary"
@@ -46,7 +46,7 @@ export function TieBreakPanel({
           className="truncate"
           title={songA.title}
         >
-          Pick A
+          Choisir A
         </Button>
         <Button
           variant="secondary"
@@ -55,7 +55,7 @@ export function TieBreakPanel({
           className="truncate"
           title={songB.title}
         >
-          Pick B
+          Choisir B
         </Button>
       </div>
     </Card>

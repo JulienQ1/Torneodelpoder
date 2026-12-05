@@ -2,15 +2,21 @@
 
 import type { Tournament } from '@/shared/types/tournament';
 import { computeRanking } from '@/features/tournament/domain/ranking';
-import { Button, Card } from '@/shared/components/ui';
+import { Card, SectionLabel } from '@/shared/components/ui';
+import GradientText from '@/shared/components/reactbits/TextAnimations/GradientText';
+import { cn } from '@/shared/lib/cn';
+import { MODE_THEMES } from '@/features/teams/client/modeTheme';
+import type { GameMode } from '@/features/teams/domain/teams';
 import { Thumb, SourceBadge } from './SongThumb';
 
 export function WinnerScreen({
   tournament,
+  mode,
   isAdmin,
   onNewRoom,
 }: {
   tournament: Tournament;
+  mode: GameMode;
   isAdmin: boolean;
   onNewRoom: () => void;
 }) {
@@ -19,15 +25,14 @@ export function WinnerScreen({
 
   const ranking = computeRanking(tournament);
   const medals = ['🥇', '🥈', '🥉'];
+  const theme = MODE_THEMES[mode];
 
   return (
     <Card className="animate-fade-in overflow-hidden">
-      <div className="bg-gradient-to-b from-brand-900/50 to-transparent p-8 text-center">
-        <p className="text-sm font-semibold uppercase tracking-widest text-brand-300">
-          🏆 Champion
-        </p>
+      <div className="bg-gradient-to-b from-white/5 to-transparent p-8 text-center">
+        <SectionLabel>🏆 Champion</SectionLabel>
         <div className="mx-auto mt-5 max-w-sm animate-pop">
-          <div className="overflow-hidden rounded-2xl border border-brand-600/50 shadow-2xl shadow-brand-900/40">
+          <div className="overflow-hidden rounded-2xl border border-white/20 shadow-2xl shadow-black/50">
             <Thumb song={champion} className="aspect-video w-full" />
           </div>
           <div className="mt-4 flex items-center justify-center gap-2">
@@ -36,28 +41,36 @@ export function WinnerScreen({
               <span className="text-sm text-slate-400">{champion.artist}</span>
             )}
           </div>
-          <h2 className="mt-1 text-2xl font-black text-white">{champion.title}</h2>
+          <h2 className="mt-2 text-3xl">
+            <GradientText colors={theme.gradient} animationSpeed={5}>
+              <span className="font-black">{champion.title}</span>
+            </GradientText>
+          </h2>
         </div>
 
         <p className="mx-auto mt-4 max-w-md text-sm text-slate-400">
-          Crowned from {tournament.entrantCount} songs across{' '}
-          {Object.keys(tournament.matches).length} matches
+          Sacrée parmi {tournament.entrantCount} musiques en{' '}
+          {Object.keys(tournament.matches).length} duels
           {tournament.suddenDeathMatchCount > 0 &&
-            ` (including ${tournament.suddenDeathMatchCount} Sudden Death duel${
-              tournament.suddenDeathMatchCount === 1 ? '' : 's'
-            })`}
+            ` (dont ${tournament.suddenDeathMatchCount} de Mort Subite)`}
           .
         </p>
 
         {isAdmin && (
-          <Button className="mt-6" size="lg" onClick={onNewRoom}>
-            Nouveau tournoi
-          </Button>
+          <button
+            onClick={onNewRoom}
+            className={cn(
+              'mt-6 h-12 rounded-xl px-6 font-bold text-white shadow-lg transition hover:brightness-110',
+              theme.badgeClass,
+            )}
+          >
+            Nouveau tournoi {theme.emoji}
+          </button>
         )}
       </div>
 
-      <div className="border-t border-slate-800 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-slate-300">Classement final</h3>
+      <div className="border-t border-white/10 p-5">
+        <SectionLabel className="mb-3">Classement final</SectionLabel>
         <ol className="space-y-1.5">
           {ranking.map((r) => {
             const s = tournament.songs[r.songId];

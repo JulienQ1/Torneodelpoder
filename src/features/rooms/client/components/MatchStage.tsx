@@ -9,7 +9,10 @@ import { Contender } from './Contender';
 import { TieBreakPanel } from './TieBreakPanel';
 import { CountdownTimer } from './CountdownTimer';
 import { TeamBadge } from '@/features/teams/client/TeamBadge';
-import { withAlpha } from '@/features/teams/client/modeTheme';
+import { MODE_THEMES, withAlpha } from '@/features/teams/client/modeTheme';
+import { roundLabel } from '@/features/tournament/client/roundLabel';
+import GradientText from '@/shared/components/reactbits/TextAnimations/GradientText';
+import { SectionLabel } from '@/shared/components/ui';
 import {
   hasFreeSeat,
   membersByTeam,
@@ -100,11 +103,24 @@ export function MatchStage({
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-widest text-brand-300">
-            {round?.isSuddenDeath ? '⚡ Sudden Death' : round?.name}
-          </p>
-          <h2 className="text-lg font-semibold text-slate-100">
-            {revealed ? 'Résultat' : round?.isSuddenDeath ? 'Élimination directe' : 'À vous de voter'}
+          <SectionLabel>
+            {round?.isSuddenDeath ? '⚡ ' : ''}
+            {roundLabel(round?.name, round?.isSuddenDeath)}
+          </SectionLabel>
+          <h2 className="mt-1 text-2xl sm:text-3xl">
+            <GradientText
+              colors={MODE_THEMES[snapshot.mode].gradient}
+              animationSpeed={6}
+              className="!mx-0"
+            >
+              <span className="font-black">
+                {revealed
+                  ? 'Résultat'
+                  : round?.isSuddenDeath
+                    ? 'Gagne ou rentre chez toi'
+                    : 'À vous de voter'}
+              </span>
+            </GradientText>
           </h2>
         </div>
         <div className="flex items-center gap-3">
@@ -115,7 +131,7 @@ export function MatchStage({
             Duel {prog.done + 1} / {prog.total}
             <div className="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-slate-800">
               <div
-                className="h-full rounded-full bg-brand-500 transition-all"
+                className={`h-full rounded-full transition-all ${MODE_THEMES[snapshot.mode].badgeClass}`}
                 style={{ width: `${(prog.done / prog.total) * 100}%` }}
               />
             </div>
@@ -141,7 +157,9 @@ export function MatchStage({
           onTogglePreview={() => setPreviewSide((s) => (s === 'A' ? null : 'A'))}
         />
         <div className="flex items-center justify-center">
-          <span className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-sm font-black text-slate-400">
+          <span
+            className={`flex h-12 w-12 items-center justify-center rounded-full text-sm font-black text-white shadow-lg ring-4 ring-slate-950 ${MODE_THEMES[snapshot.mode].badgeClass}`}
+          >
             VS
           </span>
         </div>
@@ -225,6 +243,7 @@ export function MatchStage({
                 onClick={() => run(() => controller.actions.reveal(false))}
                 loading={busy}
                 disabled={!allVoted}
+                className={`${MODE_THEMES[snapshot.mode].badgeClass} hover:brightness-110`}
                 title={!allVoted ? 'En attente de tous les votes' : undefined}
               >
                 Révéler les votes ({votedCount}/{voters})
@@ -233,7 +252,12 @@ export function MatchStage({
           )}
 
           {revealed && !tied && (
-            <Button size="lg" onClick={() => run(controller.actions.next)} loading={busy}>
+            <Button
+              size="lg"
+              className={`${MODE_THEMES[snapshot.mode].badgeClass} hover:brightness-110`}
+              onClick={() => run(controller.actions.next)}
+              loading={busy}
+            >
               Duel suivant →
             </Button>
           )}
