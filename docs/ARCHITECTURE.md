@@ -231,6 +231,9 @@ Three features build directly on the seams above:
   room to Postgres via a pure, tested `buildArchivePayload` mapper. It is
   fire-and-forget and gated on `DATABASE_URL`, so it never touches the vote loop
   and the app runs unchanged without a database. `/history` reads it back.
+  The site owner can delete entries there (one or all) after unlocking with the
+  `ADMIN_TOKEN` env secret; deletion cascades from `Room` and keeps the `Song`
+  catalogue and saved playlists (see `adminAuth.ts`, `docs/DEPLOYMENT.md`).
 - **Per-match vote timer.** The `RoomManager` owns a per-match `deadline`
   (refreshed as matches activate, cleared on ties/finish). A small server-side
   timer service reconciles on each broadcast — crucially, it only reschedules

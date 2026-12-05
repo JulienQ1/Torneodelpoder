@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import type { RoomSnapshot } from '@/shared/types/room';
 import type { RoomController } from '../useRoomSocket';
-import { Button, Card } from '@/shared/components/ui';
+import { Button, Card, SectionLabel } from '@/shared/components/ui';
+import GradientText from '@/shared/components/reactbits/TextAnimations/GradientText';
+import { cn } from '@/shared/lib/cn';
 import { SongImporter } from './SongImporter';
 import { PlaylistTools } from './PlaylistTools';
 import { SongList } from './SongList';
@@ -36,7 +38,7 @@ export function Lobby({
   async function applyCustomTimer() {
     const n = Number(customValue);
     if (!Number.isInteger(n) || n < 5 || n > 600) {
-      setTimerError('Enter a whole number of seconds between 5 and 600.');
+      setTimerError('Entre un nombre entier de secondes entre 5 et 600.');
       return;
     }
     setTimerError(null);
@@ -59,7 +61,32 @@ export function Lobby({
     }
   }
 
+  const theme = MODE_THEMES[snapshot.mode];
+  const online = snapshot.participants.filter((p) => p.connected).length;
+
   return (
+    <div className="space-y-6">
+      {/* Lobby hero */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <SectionLabel>Salle d’attente</SectionLabel>
+          <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
+            <GradientText colors={theme.gradient} animationSpeed={6} className="!mx-0">
+              <span className="font-black">
+                {isAdmin ? 'Prépare ton tournoi' : 'Le tournoi va bientôt commencer'}
+              </span>
+            </GradientText>
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            {online} joueur{online > 1 ? 's' : ''} en ligne · {snapshot.songs.length} musique
+            {snapshot.songs.length > 1 ? 's' : ''} · invite tes amis avec le code{' '}
+            <span className="font-mono font-bold tracking-widest text-slate-200">
+              {snapshot.code}
+            </span>
+          </p>
+        </div>
+      </div>
+
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="space-y-6">
         {snapshot.mode === 'duo' && (
@@ -74,16 +101,19 @@ export function Lobby({
 
         {isAdmin ? (
           <Card className="p-5">
-            <h2 className="mb-4 text-lg font-semibold">Build your playlist</h2>
+            <SectionLabel className="mb-3">Construis ta playlist</SectionLabel>
             <SongImporter
               onAddManual={actions.addManual}
               onAddPlaylist={actions.addPlaylist}
             />
           </Card>
         ) : (
-          <Card className="p-5 text-sm text-slate-400">
-            Waiting for the admin to add songs and start the tournament. Sit
-            tight — you’ll vote live once it begins.
+          <Card className="flex items-center gap-4 p-5">
+            <span className="text-3xl">🎧</span>
+            <p className="text-sm text-slate-300">
+              L’admin ajoute les musiques et lancera le tournoi. Reste ici : tu voteras en
+              direct dès le premier duel.
+            </p>
           </Card>
         )}
 
@@ -103,6 +133,26 @@ export function Lobby({
       </div>
 
       <div className="space-y-6">
+        {isAdmin && (
+          <Card className="space-y-3 p-4">
+            <SectionLabel>Lancement</SectionLabel>
+            <button
+              onClick={start}
+              disabled={starting || snapshot.songs.length < 2}
+              className={cn(
+                'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-bold text-white shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50',
+                theme.badgeClass,
+              )}
+            >
+              {starting ? 'Lancement…' : `Lancer le tournoi ${theme.emoji}`}
+            </button>
+            {snapshot.songs.length < 2 && (
+              <p className="text-xs text-slate-500">Ajoute au moins 2 musiques pour lancer.</p>
+            )}
+            {error && <p className="text-sm text-rose-300">{error}</p>}
+          </Card>
+        )}
+
         <ParticipantList
           participants={snapshot.participants}
           adminId={snapshot.adminId}
@@ -113,9 +163,7 @@ export function Lobby({
 
         {isAdmin && (
           <Card className="space-y-2 p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-              Mode de jeu
-            </p>
+            <SectionLabel>Mode de jeu</SectionLabel>
             <div className="grid grid-cols-2 gap-1.5">
               {(['solo', 'duo'] as GameMode[]).map((m) => {
                 const theme = MODE_THEMES[m];
@@ -142,9 +190,7 @@ export function Lobby({
 
         {isAdmin && (
           <Card className="space-y-3 p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-              Suspense &amp; affichage
-            </p>
+            <SectionLabel>Suspense &amp; affichage</SectionLabel>
             <SettingToggle
               label="Cacher les votes"
               hint="Les participants ne voient pas le score avant la révélation."
@@ -158,8 +204,8 @@ export function Lobby({
               onChange={(v) => actions.setSettings({ hideMedia: v }).catch(() => undefined)}
             />
             <SettingToggle
-              label="Bracket visible par tous"
-              hint="Sinon, seul l'admin voit l'arbre du tournoi."
+              label="Tableau visible par tous"
+              hint="Sinon, seul l’admin voit l’arbre du tournoi."
               value={snapshot.settings.bracketVisibleToAll}
               onChange={(v) =>
                 actions.setSettings({ bracketVisibleToAll: v }).catch(() => undefined)
@@ -171,13 +217,11 @@ export function Lobby({
         {isAdmin && (
           <Card className="space-y-3 p-4">
             <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">
-                Vote timer
-              </p>
+              <SectionLabel className="mb-2">Minuteur de vote</SectionLabel>
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
-                    { label: 'Off', value: null },
+                    { label: 'Aucun', value: null },
                     { label: '15s', value: 15 },
                     { label: '30s', value: 30 },
                     { label: '60s', value: 60 },
@@ -190,7 +234,7 @@ export function Lobby({
                       onClick={() => actions.setVoteTimer(opt.value).catch(() => undefined)}
                       className={
                         active
-                          ? 'rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white'
+                          ? `rounded-lg px-3 py-1.5 text-sm font-medium text-white ${theme.badgeClass}`
                           : 'rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700'
                       }
                     >
@@ -206,7 +250,7 @@ export function Lobby({
                   min={5}
                   max={600}
                   inputMode="numeric"
-                  placeholder="Custom"
+                  placeholder="Perso"
                   value={customValue}
                   onChange={(e) => setCustomValue(e.target.value)}
                   onKeyDown={(e) => {
@@ -222,18 +266,18 @@ export function Lobby({
                   onClick={applyCustomTimer}
                   className="h-9 rounded-lg bg-slate-800 px-3 text-sm font-medium text-slate-200 transition hover:bg-slate-700"
                 >
-                  Set
+                  OK
                 </button>
                 {isCustomTimer && (
                   <span className="text-xs text-brand-300">
-                    Current: {snapshot.voteDurationSeconds}s
+                    Actuel : {snapshot.voteDurationSeconds}s
                   </span>
                 )}
               </div>
               {timerError && <p className="mt-1.5 text-xs text-rose-300">{timerError}</p>}
 
               <p className="mt-1.5 text-xs text-slate-500">
-                When set, each match auto-advances when the timer runs out (5–600s).
+                À la fin du temps, les votes sont révélés automatiquement (5 à 600 s).
               </p>
             </div>
 
@@ -247,25 +291,13 @@ export function Lobby({
                     .catch(() => undefined)
                 }
               >
-                Remove duplicates
+                Retirer les doublons
               </Button>
             </div>
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={start}
-              loading={starting}
-              disabled={snapshot.songs.length < 2}
-            >
-              Start tournament
-            </Button>
-            {snapshot.songs.length < 2 && (
-              <p className="text-xs text-slate-500">Add at least 2 songs to start.</p>
-            )}
-            {error && <p className="text-sm text-rose-300">{error}</p>}
           </Card>
         )}
       </div>
+    </div>
     </div>
   );
 }

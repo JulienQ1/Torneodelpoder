@@ -124,9 +124,36 @@ Enables Spotify playlist import and richer track metadata. Also free.
 | `DATABASE_URL` | optional | Enables tournament history and saved/shareable playlists |
 | `YOUTUBE_API_KEY` | optional | Full YouTube playlist import |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | optional | Spotify playlist import + richer metadata |
+| `ADMIN_TOKEN` | optional | Site-owner key that unlocks deleting tournaments from `/history` (≥ 12 chars) |
 
 Single-track import (YouTube/Spotify) and the entire live tournament work with
 **no keys and no database**.
+
+## Deleting tournament history (site admin)
+
+The room admin changes with every room, so deleting the **global** history is
+guarded by a secret only the site owner knows:
+
+1. Generate a long random value, e.g. `openssl rand -base64 32`.
+2. Add it as `ADMIN_TOKEN` in your host's variables (Railway: service →
+   **Variables**). Never commit it. Values shorter than 12 characters are ignored.
+3. Open `/history`, click **🔒 Admin**, paste the key → **Déverrouiller**.
+   Each tournament gets a **🗑 Supprimer** button, plus **Tout supprimer**.
+
+The key is remembered in that browser's `localStorage` until you click
+**Verrouiller**. Without `ADMIN_TOKEN` set, the Admin button doesn't appear and
+the delete endpoints answer `503`.
+
+Deleting a tournament removes its room, bracket, rounds, matches and votes. The
+song catalogue and saved playlists (`/p/<code>`) are kept.
+
+API (for scripting), all with `Authorization: Bearer <ADMIN_TOKEN>`:
+
+| Method | Path | Effect |
+| --- | --- | --- |
+| `POST` | `/api/admin/verify` | `200` if the key is valid, `401` otherwise |
+| `DELETE` | `/api/history/<roomId>` | Delete one finished tournament (`404` if unknown) |
+| `DELETE` | `/api/history` | Delete every finished tournament → `{ "deleted": n }` |
 
 ## Scaling note
 

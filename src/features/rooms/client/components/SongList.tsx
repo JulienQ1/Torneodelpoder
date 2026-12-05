@@ -16,12 +16,12 @@ export function SongList({
   return (
     <Card className="flex max-h-[28rem] flex-col p-0">
       <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-        <h3 className="text-sm font-semibold text-slate-200">Songs</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Musiques</h3>
         <span className="text-xs text-slate-500">{songs.length}</span>
       </div>
       {songs.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-slate-500">
-          No songs yet. Paste a link above to get started.
+          Aucune musique pour l’instant. Colle un lien au-dessus pour commencer.
         </p>
       ) : (
         <ul className="scroll-slim divide-y divide-slate-800/70 overflow-y-auto">
@@ -42,9 +42,9 @@ export function SongList({
                 <button
                   onClick={() => onRemove(s.id)}
                   className="flex-none rounded-lg px-2 py-1 text-xs text-slate-500 transition hover:bg-rose-950/50 hover:text-rose-300"
-                  aria-label={`Remove ${s.title}`}
+                  aria-label={`Retirer ${s.title}`}
                 >
-                  Remove
+                  Retirer
                 </button>
               )}
             </li>

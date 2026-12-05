@@ -65,7 +65,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        'rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-sm shadow-xl shadow-black/20',
+        'rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur shadow-xl shadow-black/20',
         className,
       )}
       {...props}
@@ -103,5 +103,25 @@ export function Spinner({ className }: { className?: string }) {
         d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
       />
     </svg>
+  );
+}
+
+/** Small uppercase heading used above sections, matching the home page. */
+export function SectionLabel({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        'text-xs font-semibold uppercase tracking-[0.2em] text-slate-400',
+        className,
+      )}
+    >
+      {children}
+    </p>
   );
 }

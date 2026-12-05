@@ -313,7 +313,7 @@ export class RoomManager {
     }
     const generated = generateTournament(room.songs, {
       id: room.id,
-      title: 'Music Tournament',
+      title: room.mode === 'duo' ? 'Tournoi Duo' : 'Tournoi Solo',
     });
     room.tournament = startTournament(generated);
     room.phase = 'in-progress';

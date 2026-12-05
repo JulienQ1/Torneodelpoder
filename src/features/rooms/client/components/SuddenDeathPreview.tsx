@@ -11,7 +11,7 @@ export function SuddenDeathPreview({ songCount }: { songCount: number }) {
   if (songCount < MIN_ENTRANTS) {
     return (
       <Card className="p-4 text-sm text-slate-400">
-        Add at least {MIN_ENTRANTS} songs to preview the bracket.
+        Ajoute au moins {MIN_ENTRANTS} musiques pour voir le tableau.
       </Card>
     );
   }
@@ -21,27 +21,27 @@ export function SuddenDeathPreview({ songCount }: { songCount: number }) {
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-200">Bracket preview</h3>
-        <span className="text-xs text-slate-500">{songCount} songs</span>
+        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Aperçu du tableau</h3>
+        <span className="text-xs text-slate-500">{songCount} musiques</span>
       </div>
 
       {plan.isPerfectBracket ? (
         <p className="mt-2 text-sm text-emerald-300">
-          Perfect bracket of {plan.bracketSize} — no Sudden Death needed.
+          Tableau parfait de {plan.bracketSize} — pas besoin de Mort Subite.
         </p>
       ) : (
         <div className="mt-3 space-y-2 text-sm">
-          <Row label="Main bracket size" value={`${plan.bracketSize}`} />
+          <Row label="Taille du tableau" value={`${plan.bracketSize}`} />
           <Row
-            label="Sudden Death duels"
-            value={`${plan.suddenDeathMatches} (${plan.songsInSuddenDeath} songs)`}
+            label="Duels de Mort Subite"
+            value={`${plan.suddenDeathMatches} (${plan.songsInSuddenDeath} musiques)`}
             accent
           />
-          <Row label="Byes into main bracket" value={`${plan.byes}`} />
+          <Row label="Qualifiées d’office" value={`${plan.byes}`} />
           <p className="pt-1 text-xs text-slate-500">
-            {plan.songsInSuddenDeath} songs fight in {plan.suddenDeathMatches}{' '}
-            Sudden Death duels; {plan.eliminations} lose and are eliminated,
-            leaving a clean bracket of {plan.bracketSize}.
+            {plan.songsInSuddenDeath} musiques s’affrontent en {plan.suddenDeathMatches}{' '}
+            duels de Mort Subite ; {plan.eliminations} sont éliminées, ce qui laisse
+            un tableau propre de {plan.bracketSize}.
           </p>
         </div>
       )}

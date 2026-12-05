@@ -273,3 +273,25 @@ export async function listArchivedTournaments(limit = 20): Promise<ArchivedSumma
       };
     });
 }
+
+// --------------------------------------------------------------------------
+// Maintenance — site-admin only (see adminAuth.ts). Deleting a Room cascades
+// to its tournament, rounds, matches, roster and participants; the shared Song
+// catalogue is kept (other tournaments and saved playlists may reference it).
+// --------------------------------------------------------------------------
+
+/** Delete one archived (finished) tournament. Returns false if none matched. */
+export async function deleteArchivedTournament(roomId: string): Promise<boolean> {
+  const prisma = getPrisma();
+  if (!prisma) return false;
+  const res = await prisma.room.deleteMany({ where: { id: roomId, phase: 'finished' } });
+  return res.count > 0;
+}
+
+/** Delete every archived tournament. Returns how many were removed. */
+export async function deleteAllArchivedTournaments(): Promise<number> {
+  const prisma = getPrisma();
+  if (!prisma) return 0;
+  const res = await prisma.room.deleteMany({ where: { phase: 'finished' } });
+  return res.count;
+}

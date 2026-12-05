@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ImportResult } from '@/shared/types/socket';
-import { Button, Card, Input } from '@/shared/components/ui';
+import { Button, Card, Input, SectionLabel } from '@/shared/components/ui';
 
 interface Props {
   songCount: number;
@@ -80,7 +80,7 @@ export function PlaylistTools({ songCount, onSave, onLoad }: Props) {
 
   return (
     <Card className="space-y-4 p-5">
-      <h3 className="text-sm font-semibold text-slate-200">Playlists</h3>
+      <SectionLabel>Playlists sauvegardées</SectionLabel>
 
       {/* Save */}
       <div className="space-y-2">

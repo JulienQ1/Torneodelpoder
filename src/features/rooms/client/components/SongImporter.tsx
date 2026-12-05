@@ -23,13 +23,13 @@ export function SongImporter({ onAddManual, onAddPlaylist }: Props) {
     try {
       const res = await fn(value);
       const dupText =
-        res.duplicatesSkipped > 0 ? ` (${res.duplicatesSkipped} duplicate skipped)` : '';
+        res.duplicatesSkipped > 0 ? ` (${res.duplicatesSkipped} doublon${res.duplicatesSkipped > 1 ? 's' : ''} ignoré${res.duplicatesSkipped > 1 ? 's' : ''})` : '';
       setMessage({
         ok: true,
         text:
           res.added.length > 0
-            ? `Added ${res.added.length} song${res.added.length === 1 ? '' : 's'}${dupText}.`
-            : `Nothing new to add${dupText}.`,
+            ? `${res.added.length} musique${res.added.length > 1 ? 's' : ''} ajoutée${res.added.length > 1 ? 's' : ''}${dupText}.`
+            : `Rien de nouveau à ajouter${dupText}.`,
       });
       setUrl('');
     } catch (e) {
@@ -42,7 +42,7 @@ export function SongImporter({ onAddManual, onAddPlaylist }: Props) {
   return (
     <div className="space-y-3">
       <Input
-        placeholder="Paste a YouTube or Spotify link…"
+        placeholder="Colle un lien YouTube ou Spotify…"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         onKeyDown={(e) => {
@@ -51,10 +51,10 @@ export function SongImporter({ onAddManual, onAddPlaylist }: Props) {
       />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => run(onAddManual)} loading={busy}>
-          Add track
+          Ajouter le titre
         </Button>
         <Button size="sm" variant="secondary" onClick={() => run(onAddPlaylist)} loading={busy}>
-          Import playlist
+          Importer la playlist
         </Button>
       </div>
       {message && (
@@ -63,8 +63,8 @@ export function SongImporter({ onAddManual, onAddPlaylist }: Props) {
         </p>
       )}
       <p className="text-xs text-slate-500">
-        Single tracks and YouTube playlists work with no setup. Spotify playlists
-        (and 100%-reliable YouTube import) use provider API keys when configured.
+        Titres seuls et playlists YouTube : sans configuration. Les playlists Spotify
+        (et l’import YouTube 100 % fiable) utilisent les clés API si elles sont configurées.
       </p>
     </div>
   );

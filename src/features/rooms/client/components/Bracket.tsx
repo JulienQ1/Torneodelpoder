@@ -2,6 +2,7 @@
 
 import type { Match, Tournament } from '@/shared/types/tournament';
 import { cn } from '@/shared/lib/cn';
+import { roundLabel } from '@/features/tournament/client/roundLabel';
 
 /**
  * A read-only, horizontally-scrolling bracket that updates live as matches
@@ -20,7 +21,7 @@ export function Bracket({ tournament }: { tournament: Tournament }) {
                   round.isSuddenDeath ? 'text-amber-300' : 'text-brand-300',
                 )}
               >
-                {round.isSuddenDeath ? '⚡ Sudden Death' : round.name}
+                {round.isSuddenDeath ? '⚡ ' : ''}{roundLabel(round.name, round.isSuddenDeath)}
               </span>
             </div>
             {round.matchIds.map((id) => (
@@ -82,7 +83,7 @@ function Slot({
           isWinner ? 'font-semibold text-brand-200' : 'text-slate-300',
         )}
       >
-        {song?.title ?? <span className="text-slate-600">TBD</span>}
+        {song?.title ?? <span className="text-slate-600">À venir</span>}
       </span>
       {match.status === 'completed' && (
         <span className="flex-none text-xs text-slate-500">{votes}</span>
@@ -90,7 +91,7 @@ function Slot({
       {isWinner && match.tieBreak && (
         <span
           className="flex-none text-[10px] text-amber-300"
-          title={match.tieBreak === 'coin-flip' ? 'Won by coin flip' : 'Awarded by admin'}
+          title={match.tieBreak === 'coin-flip' ? 'Gagné à pile ou face' : 'Désigné par l’admin'}
         >
           {match.tieBreak === 'coin-flip' ? '🪙' : '⚖️'}
         </span>
