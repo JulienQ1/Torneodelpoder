@@ -467,10 +467,13 @@ export class RoomManager {
    * Build a snapshot tailored to a viewer. When votes are hidden and not yet
    * revealed, the A/B split is redacted server-side for non-admins (so it can't
    * be read from the wire) — but the number of votes cast stays visible.
+   * A site admin (verified ADMIN_TOKEN) additionally gets every individual
+   * ballot, whether or not they created the room.
    */
-  snapshot(roomId: string, viewerId?: string): RoomSnapshot {
+  snapshot(roomId: string, viewerId?: string, opts: { siteAdmin?: boolean } = {}): RoomSnapshot {
     const room = this.requireRoom(roomId);
-    const isAdmin = viewerId === room.adminId;
+    const siteAdmin = opts.siteAdmin === true;
+    const isAdmin = viewerId === room.adminId || siteAdmin;
     const { a, b } = this.tally(room);
     const participants = Object.values(room.participants);
     const ballotKeys = Object.keys(room.currentVotes);
@@ -505,6 +508,8 @@ export class RoomManager {
       votedParticipantIds,
       votedTeamIds: duo ? ballotKeys : [],
       myBallot: viewerKey ? (room.currentVotes[viewerKey] ?? null) : null,
+      siteAdmin,
+      ballots: siteAdmin ? this.ballotsByParticipant(room) : null,
       allVoted: this.allVoted(room),
       revealed: room.revealed,
       canGoBack: room.revealed || room.history.length > 0,
@@ -512,6 +517,17 @@ export class RoomManager {
       voteDurationSeconds: room.voteDurationSeconds,
       deadline: room.currentDeadline,
     };
+  }
+
+  /** Each participant's current ballot (their pair's in duo mode). */
+  private ballotsByParticipant(room: Room): Record<string, 'A' | 'B'> {
+    const out: Record<string, 'A' | 'B'> = {};
+    for (const p of Object.values(room.participants)) {
+      const key = this.ballotKey(room, p.id);
+      const side = key ? room.currentVotes[key] : undefined;
+      if (side) out[p.id] = side;
+    }
+    return out;
   }
 
   getRoom(roomId: string): Room | undefined {

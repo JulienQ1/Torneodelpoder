@@ -10,6 +10,7 @@ import type {
 import type { ImportResult } from '@/shared/types/socket';
 import { emitAck, getSocket } from './socket';
 import { loadSession } from './session';
+import { loadAdminToken } from '@/features/persistence/client/adminToken';
 
 export interface Notice {
   id: number;
@@ -82,7 +83,16 @@ export function useRoomSocket(roomId: string): RoomController {
 
     const onConnect = () => {
       setConnected(true);
-      resume();
+      // Site owner: prove ADMIN_TOKEN first (a new connection forgets it), so the
+      // very first snapshot after resuming already carries every ballot.
+      const adminToken = loadAdminToken();
+      if (adminToken) {
+        emitAck<[{ token: string }], { siteAdmin: boolean }>('admin:auth', { token: adminToken })
+          .catch(() => undefined)
+          .finally(resume);
+      } else {
+        resume();
+      }
     };
     const onDisconnect = () => setConnected(false);
     const onState = (snap: RoomSnapshot) => setSnapshot(snap);

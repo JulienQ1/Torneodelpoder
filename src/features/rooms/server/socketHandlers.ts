@@ -8,6 +8,7 @@ import type {
 import { ImportService } from '@/features/import/server/importService';
 import { ProviderError } from '@/features/import/server/provider';
 import { archiveRoom } from '@/features/persistence/server/tournamentArchive';
+import { checkAdminToken } from '@/features/persistence/server/adminAuth';
 import {
   loadPlaylist,
   PlaylistError,
@@ -108,7 +109,10 @@ export async function emitState(io: IO, roomId: string): Promise<void> {
   }
   const sockets = await io.in(roomId).fetchSockets();
   for (const s of sockets) {
-    s.emit('room:state', roomManager.snapshot(roomId, s.data.participantId));
+    s.emit(
+      'room:state',
+      roomManager.snapshot(roomId, s.data.participantId, { siteAdmin: s.data.siteAdmin }),
+    );
   }
   reconcileTimer(io, roomId);
 }
@@ -119,6 +123,16 @@ export function registerRoomHandlers(io: IO, socket: IOSocket): void {
     socket.data.participantId = participantId;
     await socket.join(roomId);
   };
+
+  socket.on('admin:auth', (payload, ack) =>
+    guard(io, undefined, ack, async () => {
+      const siteAdmin = checkAdminToken(payload?.token);
+      socket.data.siteAdmin = siteAdmin;
+      // Re-send this room's state so the unredacted view shows up right away.
+      if (socket.data.roomId) await emitState(io, socket.data.roomId);
+      return { siteAdmin };
+    }, false),
+  );
 
   socket.on('room:create', (payload, ack) =>
     guard(io, undefined, ack, async () => {

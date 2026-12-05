@@ -39,6 +39,15 @@ export interface ClientToServerEvents {
 
   'room:leave': (payload: { roomId: string }, ack: (res: Ack) => void) => void;
 
+  /**
+   * Prove site-owner rights for this connection with the ADMIN_TOKEN secret.
+   * A wrong or missing token simply leaves the connection as a normal player.
+   */
+  'admin:auth': (
+    payload: { token: string },
+    ack: (res: Ack<{ siteAdmin: boolean }>) => void,
+  ) => void;
+
   // --- Lobby: song management (admin only) ---
   'songs:addManual': (
     payload: { roomId: string; url: string },
@@ -157,4 +166,6 @@ export interface ServerToClientEvents {
 export interface SocketData {
   participantId?: string;
   roomId?: string;
+  /** Set by `admin:auth` once the connection presented a valid ADMIN_TOKEN. */
+  siteAdmin?: boolean;
 }
