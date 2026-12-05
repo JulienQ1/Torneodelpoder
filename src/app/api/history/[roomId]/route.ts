@@ -12,6 +12,6 @@ export async function DELETE(
   if (denied) return denied;
   const { roomId } = await params;
   const deleted = await deleteArchivedTournament(roomId);
-  if (!deleted) return Response.json({ error: 'Tournament not found.' }, { status: 404 });
+  if (!deleted) return Response.json({ error: 'Tournoi introuvable.' }, { status: 404 });
   return Response.json({ deleted: true });
 }

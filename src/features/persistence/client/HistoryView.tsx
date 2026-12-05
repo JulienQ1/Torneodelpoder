@@ -68,7 +68,7 @@ export function HistoryView({
       setShowLogin(false);
       setKeyInput('');
     } catch (e) {
-      setError((e as Error).message === 'Invalid admin key.' ? 'Clé admin invalide.' : (e as Error).message);
+      setError((e as Error).message);
     } finally {
       setBusy(null);
     }

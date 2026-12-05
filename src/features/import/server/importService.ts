@@ -23,13 +23,13 @@ export class ImportService {
   async importTrack(url: string): Promise<Song> {
     const parsed = parseMusicUrl(url);
     if (!parsed) {
-      throw new ProviderError('That does not look like a YouTube or Spotify link.');
+      throw new ProviderError('Ce n’est pas un lien YouTube ou Spotify.');
     }
     if (parsed.kind !== 'track') {
       // Be forgiving: a playlist URL sent to the single-import path still works.
       const list = await this.importPlaylist(url);
       const first = list[0];
-      if (!first) throw new ProviderError('That playlist appears to be empty.');
+      if (!first) throw new ProviderError('Cette playlist semble vide.');
       return first;
     }
     const input = await this.providers[parsed.source].fetchTrack(parsed.id);
@@ -40,7 +40,7 @@ export class ImportService {
   async importPlaylist(url: string): Promise<Song[]> {
     const parsed = parseMusicUrl(url);
     if (!parsed) {
-      throw new ProviderError('That does not look like a playlist link.');
+      throw new ProviderError('Ce n’est pas un lien de playlist.');
     }
     if (parsed.kind !== 'playlist') {
       // A single track passed to the playlist path → import it as a 1-song list.

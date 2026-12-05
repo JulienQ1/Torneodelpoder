@@ -37,11 +37,11 @@ export async function savePlaylist(
 ): Promise<{ code: string }> {
   if (!isPersistenceEnabled() || !db) {
     throw new PlaylistError(
-      'Saving a playlist needs a database. Add PostgreSQL (set DATABASE_URL) to enable it.',
+      'Sauvegarder une playlist nécessite une base de données (DATABASE_URL).',
     );
   }
   if (songs.length === 0) {
-    throw new PlaylistError('Add at least one song before saving the playlist.');
+    throw new PlaylistError('Ajoute au moins une musique avant de sauvegarder la playlist.');
   }
 
   const cleanName = (name || 'Playlist').trim().slice(0, 80) || 'Playlist';
@@ -56,7 +56,7 @@ export async function savePlaylist(
     });
     return { code };
   }
-  throw new PlaylistError('Could not generate a unique code. Please try again.');
+  throw new PlaylistError('Impossible de générer un code unique. Réessaie.');
 }
 
 /** Load a saved playlist by code, or null when it does not exist. */

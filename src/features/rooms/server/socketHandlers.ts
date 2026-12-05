@@ -28,9 +28,9 @@ function toMessage(err: unknown): string {
   if (err instanceof Error) {
     // Log the real error server-side; show a generic message to users.
     console.error('[socket] unexpected error:', err);
-    return 'Something went wrong. Please try again.';
+    return 'Une erreur est survenue. Réessaie.';
   }
-  return 'Unexpected error.';
+  return 'Erreur inattendue.';
 }
 
 /** Run a handler, broadcast the room snapshot, and always answer the ack. */
@@ -164,7 +164,7 @@ export function registerRoomHandlers(io: IO, socket: IOSocket): void {
           await emitState(io, payload.roomId);
         } else {
           clearRoomTimer(payload.roomId);
-          io.to(payload.roomId).emit('room:closed', { reason: 'Room closed.' });
+          io.to(payload.roomId).emit('room:closed', { reason: 'L’admin a fermé la room.' });
         }
       }
       socket.data.roomId = undefined;
@@ -226,7 +226,7 @@ export function registerRoomHandlers(io: IO, socket: IOSocket): void {
   socket.on('playlist:load', (payload, ack) =>
     guard(io, payload.roomId, ack, async () => {
       const info = await loadPlaylist(payload.code);
-      if (!info) throw new RoomError('No saved playlist found for that code.');
+      if (!info) throw new RoomError('Aucune playlist sauvegardée pour ce code.');
       const res = roomManager.addSongs(payload.roomId, actor(socket), info.songs);
       return { added: res.added, duplicatesSkipped: res.duplicatesSkipped };
     }),
@@ -299,7 +299,7 @@ export function registerRoomHandlers(io: IO, socket: IOSocket): void {
   socket.on('vote:cast', (payload, ack) =>
     guard(io, payload.roomId, ack, () => {
       const pid = socket.data.participantId;
-      if (!pid) throw new RoomError('You are not in this room.');
+      if (!pid) throw new RoomError('Tu n’es pas dans cette room.');
       roomManager.castVote(payload.roomId, pid, payload.side);
     }),
   );
@@ -333,7 +333,7 @@ function announceCompletion(
 
 function actor(socket: IOSocket): string {
   const pid = socket.data.participantId;
-  if (!pid) throw new RoomError('You are not part of a room.');
+  if (!pid) throw new RoomError('Tu ne fais partie d’aucune room.');
   return pid;
 }
 
