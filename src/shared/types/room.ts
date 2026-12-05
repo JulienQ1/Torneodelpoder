@@ -1,11 +1,16 @@
 import type { Song } from './song';
 import type { TieBreakMethod, Tournament } from './tournament';
+import type { GameMode } from '@/features/teams/domain/teams';
+
+export type { GameMode };
 
 export interface Participant {
   id: string;
   nickname: string;
   isAdmin: boolean;
   connected: boolean;
+  /** Duo mode: the team (palette id) this player sits in, or null. */
+  teamId: string | null;
 }
 
 export type RoomPhase = 'lobby' | 'in-progress' | 'finished';
@@ -40,6 +45,8 @@ export interface Room {
   id: string;
   code: string; // short, shareable join code (e.g. "PLAY-7Q2X")
   phase: RoomPhase;
+  /** 'solo' = one vote per player; 'duo' = one shared ballot per pair. */
+  mode: GameMode;
   adminId: string;
   participants: Record<string, Participant>;
   songs: Song[]; // lobby staging area before the tournament is generated
@@ -47,7 +54,10 @@ export interface Room {
   createdAt: number;
   /** Last time any activity touched the room (for TTL cleanup). */
   lastActivityAt: number;
-  /** Votes for the current match, keyed by participantId → 'A' | 'B'. */
+  /**
+   * Ballots for the current match → 'A' | 'B'. Keyed by participantId in solo
+   * mode and by teamId in duo mode (one shared ballot per pair).
+   */
   currentVotes: Record<string, 'A' | 'B'>;
   /** True when the admin tried to advance a tied match and must resolve it. */
   pendingTie: boolean;
@@ -75,6 +85,7 @@ export interface RoomSnapshot {
   id: string;
   code: string;
   phase: RoomPhase;
+  mode: GameMode;
   adminId: string;
   participants: Participant[];
   songs: Song[];
@@ -93,9 +104,19 @@ export interface RoomSnapshot {
     voters: number;
     hidden: boolean;
   };
-  /** Participant ids who have cast a vote this match (not their choice). */
+  /**
+   * Participant ids whose ballot is in this match (not their choice). In duo
+   * mode a player counts as voted once their pair's shared ballot is set.
+   */
   votedParticipantIds: string[];
-  /** True when every connected participant has voted. */
+  /** Duo mode: team ids whose shared ballot is in (empty in solo mode). */
+  votedTeamIds: string[];
+  /**
+   * The viewer's own ballot — their vote in solo mode, their pair's shared
+   * ballot in duo mode — so a teammate's change shows up live.
+   */
+  myBallot: 'A' | 'B' | null;
+  /** True when every voter (connected player, or active pair in duo) has voted. */
   allVoted: boolean;
   /** Whether the current match's result has been revealed. */
   revealed: boolean;

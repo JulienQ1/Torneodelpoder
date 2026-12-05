@@ -125,6 +125,7 @@ export function registerRoomHandlers(io: IO, socket: IOSocket): void {
       const { room, participantId } = roomManager.createRoom(
         payload.nickname,
         payload.title,
+        payload.mode,
       );
       await join(room.id, participantId);
       await emitState(io, room.id);
@@ -228,6 +229,24 @@ export function registerRoomHandlers(io: IO, socket: IOSocket): void {
       if (!info) throw new RoomError('No saved playlist found for that code.');
       const res = roomManager.addSongs(payload.roomId, actor(socket), info.songs);
       return { added: res.added, duplicatesSkipped: res.duplicatesSkipped };
+    }),
+  );
+
+  socket.on('room:setMode', (payload, ack) =>
+    guard(io, payload.roomId, ack, () => {
+      roomManager.setMode(payload.roomId, actor(socket), payload.mode);
+    }),
+  );
+
+  socket.on('team:join', (payload, ack) =>
+    guard(io, payload.roomId, ack, () => {
+      roomManager.joinTeam(payload.roomId, actor(socket), payload.teamId);
+    }),
+  );
+
+  socket.on('team:autoPair', (payload, ack) =>
+    guard(io, payload.roomId, ack, () => {
+      roomManager.autoPair(payload.roomId, actor(socket));
     }),
   );
 

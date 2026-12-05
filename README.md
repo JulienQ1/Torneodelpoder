@@ -31,6 +31,8 @@ built from scratch with its own architecture and UI.
   the server auto-advances when it runs out (ties still go to the admin).
 - **Live bracket view** — a horizontally-scrolling bracket updates after every
   match, with Sudden Death shown as a distinct first column.
+- **Solo & Duo modes** — play solo (one vote each) or in **duos**: pairs share a
+  single ballot either partner can change, with a gemstone colour per duo.
 - **Tournament history** — finished tournaments are snapshotted to Postgres
   (when configured) and browsable at `/history`.
 - **Responsive** — designed mobile-first; works on phones and desktop.

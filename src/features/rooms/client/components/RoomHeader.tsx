@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { RoomSnapshot } from '@/shared/types/room';
 import { Button } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/cn';
+import { MODE_THEMES } from '@/features/teams/client/modeTheme';
 
 export function RoomHeader({
   snapshot,
@@ -66,6 +67,16 @@ export function RoomHeader({
           {copied ? 'Copied!' : 'Copy'}
         </span>
       </button>
+
+      <span
+        className={cn(
+          'rounded-full px-2.5 py-1 text-xs font-bold text-white shadow',
+          MODE_THEMES[snapshot.mode].badgeClass,
+        )}
+        title={MODE_THEMES[snapshot.mode].tagline}
+      >
+        {MODE_THEMES[snapshot.mode].emoji} {MODE_THEMES[snapshot.mode].label}
+      </span>
 
       <Button size="sm" variant="secondary" onClick={copyInviteLink}>
         {linkCopied ? '✓ Link copied' : '🔗 Copy invite link'}

@@ -8,6 +8,14 @@ import { currentMatch, currentRound, progress, song } from '@/features/tournamen
 import { Contender } from './Contender';
 import { TieBreakPanel } from './TieBreakPanel';
 import { CountdownTimer } from './CountdownTimer';
+import { TeamBadge } from '@/features/teams/client/TeamBadge';
+import { withAlpha } from '@/features/teams/client/modeTheme';
+import {
+  hasFreeSeat,
+  membersByTeam,
+  TEAM_PALETTE,
+  teamById,
+} from '@/features/teams/domain/teams';
 
 export function MatchStage({
   snapshot,
@@ -21,7 +29,10 @@ export function MatchStage({
   const t = snapshot.tournament!;
   const match = currentMatch(t);
   const round = currentRound(t);
-  const [myVote, setMyVote] = useState<'A' | 'B' | null>(null);
+  const [pendingVote, setPendingVote] = useState<'A' | 'B' | null>(null);
+  const myVote = pendingVote ?? snapshot.myBallot;
+  // Drop the optimistic value once the server's ballot changes (ours or a partner's).
+  useEffect(() => setPendingVote(null), [snapshot.myBallot]);
   const [busy, setBusy] = useState(false);
   const [previewSide, setPreviewSide] = useState<'A' | 'B' | null>(null);
   // Participant-side local reveal of blurred artwork ("click to reveal").
@@ -32,7 +43,7 @@ export function MatchStage({
   const matchId = match?.id;
   useEffect(() => {
     setPreviewSide(null);
-    setMyVote(null);
+    setPendingVote(null);
     setMediaRevealed({ A: false, B: false });
   }, [matchId]);
 
@@ -53,6 +64,12 @@ export function MatchStage({
   const allVoted = snapshot.allVoted;
 
   // Winner side once revealed and not a tie.
+  const duo = snapshot.mode === 'duo';
+  const me = snapshot.participants.find((p) => p.id === controller.participantId) ?? null;
+  const myTeam = duo ? teamById(me?.teamId) : null;
+  // Duo players without a pair (late joiners) can't vote until they take a seat.
+  const needsDuo = duo && !myTeam;
+
   const winnerSide: 'A' | 'B' | null = revealed && !tied ? (a >= b ? 'A' : 'B') : null;
 
   // Artwork blurred for participants until they reveal it (or the admin reveals
@@ -62,11 +79,11 @@ export function MatchStage({
 
   async function vote(side: 'A' | 'B') {
     if (revealed) return;
-    setMyVote(side);
+    setPendingVote(side);
     try {
       await controller.actions.vote(side);
     } catch {
-      setMyVote(null);
+      setPendingVote(null);
     }
   }
 
@@ -114,7 +131,7 @@ export function MatchStage({
           totalVotes={a + b}
           showVotes={showVotes}
           myVote={myVote}
-          disabled={revealed}
+          disabled={revealed || needsDuo}
           onVote={vote}
           accent="brand"
           outcome={winnerSide === null ? null : winnerSide === 'A' ? 'winner' : 'loser'}
@@ -135,7 +152,7 @@ export function MatchStage({
           totalVotes={a + b}
           showVotes={showVotes}
           myVote={myVote}
-          disabled={revealed}
+          disabled={revealed || needsDuo}
           onVote={vote}
           accent="pink"
           outcome={winnerSide === null ? null : winnerSide === 'B' ? 'winner' : 'loser'}
@@ -148,12 +165,21 @@ export function MatchStage({
 
       {/* Who has voted (progress, never reveals the choice). */}
       {!revealed && (
-        <VoterStatus
-          participants={snapshot.participants}
-          votedIds={snapshot.votedParticipantIds}
-          votedCount={votedCount}
-          voters={voters}
-        />
+        duo ? (
+          <DuoVoterStatus
+            participants={snapshot.participants}
+            votedTeamIds={snapshot.votedTeamIds}
+            votedCount={votedCount}
+            voters={voters}
+          />
+        ) : (
+          <VoterStatus
+            participants={snapshot.participants}
+            votedIds={snapshot.votedParticipantIds}
+            votedCount={votedCount}
+            voters={voters}
+          />
+        )
       )}
 
       {/* Tie handling */}
@@ -214,8 +240,33 @@ export function MatchStage({
         </div>
       )}
 
+      {/* Duo: late joiner without a pair picks a free seat. */}
+      {needsDuo && !revealed && (
+        <LateJoinDuo
+          participants={snapshot.participants}
+          onJoin={(id) => controller.actions.joinTeam(id).catch(() => undefined)}
+        />
+      )}
+
+      {/* Duo: whose ballot this is. */}
+      {myTeam && !revealed && (
+        <p
+          className="rounded-xl border px-3 py-2 text-center text-xs"
+          style={{
+            borderColor: withAlpha(myTeam.color, 0.4),
+            backgroundColor: withAlpha(myTeam.color, 0.08),
+            color: myTeam.color,
+          }}
+        >
+          {myTeam.emoji} Bulletin du duo {myTeam.name} —{' '}
+          {myVote
+            ? `votre choix : chanson ${myVote}. Ton partenaire le voit et peut le changer.`
+            : 'aucun choix pour l’instant. Mettez-vous d’accord !'}
+        </p>
+      )}
+
       {/* Participant hints */}
-      {!isAdmin && !revealed && (
+      {!isAdmin && !revealed && !duo && (
         <p className="text-center text-xs text-slate-500">
           {myVote
             ? 'Vote enregistré — tu peux encore changer jusqu’à la révélation.'
@@ -272,5 +323,75 @@ function VoterStatus({
         ))}
       </div>
     </div>
+  );
+}
+
+/** Duo-mode vote tracker: one chip per active duo, lit once its ballot is in. */
+function DuoVoterStatus({
+  participants,
+  votedTeamIds,
+  votedCount,
+  voters,
+}: {
+  participants: RoomSnapshot['participants'];
+  votedTeamIds: string[];
+  votedCount: number;
+  voters: number;
+}) {
+  const voted = new Set(votedTeamIds);
+  const byTeam = membersByTeam(participants.filter((p) => p.connected));
+  const nameOf = new Map(participants.map((p) => [p.id, p.nickname]));
+  const teams = TEAM_PALETTE.filter((t) => byTeam.has(t.id));
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/40 px-3 py-2">
+      <span className="text-xs font-medium text-slate-400">
+        Duos ayant voté : {votedCount}/{voters}
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        {teams.map((t) => {
+          const done = voted.has(t.id);
+          return (
+            <span
+              key={t.id}
+              className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition"
+              style={{
+                color: done ? t.color : '#94a3b8',
+                borderColor: withAlpha(t.color, done ? 0.6 : 0.2),
+                backgroundColor: withAlpha(t.color, done ? 0.15 : 0.04),
+              }}
+              title={done ? 'Bulletin déposé' : 'En réflexion…'}
+            >
+              {done ? '✓' : '…'} {t.name}
+              <span className="text-slate-500">
+                ({(byTeam.get(t.id) ?? []).map((id) => nameOf.get(id)).join(' & ')})
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Lets a duo-mode player who arrived mid-game take a free seat in a duo. */
+function LateJoinDuo({
+  participants,
+  onJoin,
+}: {
+  participants: RoomSnapshot['participants'];
+  onJoin: (teamId: string) => void;
+}) {
+  const open = TEAM_PALETTE.filter((t) => hasFreeSeat(participants, t.id));
+  return (
+    <Card className="space-y-2 p-4 text-center">
+      <p className="text-sm text-slate-300">Rejoins un duo pour voter :</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        {open.slice(0, 6).map((t) => (
+          <button key={t.id} onClick={() => onJoin(t.id)} className="transition hover:scale-105">
+            <TeamBadge teamId={t.id} />
+          </button>
+        ))}
+      </div>
+    </Card>
   );
 }

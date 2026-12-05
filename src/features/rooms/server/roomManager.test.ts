@@ -35,6 +35,11 @@ describe('RoomManager', () => {
     expect(Object.keys(joined.room.participants)).toHaveLength(2);
   });
 
+  it('rejects a missing join code with a user-facing error', () => {
+    expect(() => mgr.joinRoom(undefined as unknown as string, 'X')).toThrow(RoomError);
+    expect(() => mgr.joinRoom('   ', 'X')).toThrow(RoomError);
+  });
+
   it('rejects an unknown join code', () => {
     expect(() => mgr.joinRoom('ZZZZ', 'Nobody')).toThrow(RoomError);
   });
@@ -255,5 +260,132 @@ describe('RoomManager', () => {
     const list = songs(3);
     mgr.addSongs(room.id, admin, [...list, ...list]); // merge already dedupes
     expect(mgr.getRoom(room.id)!.songs).toHaveLength(3);
+  });
+});
+
+describe('RoomManager — duo mode', () => {
+  let mgr: RoomManager;
+  beforeEach(() => {
+    mgr = new RoomManager();
+  });
+
+  /** A duo room with the admin + 3 players (two full duos), started. */
+  function duoRoom() {
+    const { room, participantId: admin } = mgr.createRoom('Alice', undefined, 'duo');
+    const bob = mgr.joinRoom(room.code, 'Bob').participantId;
+    const cara = mgr.joinRoom(room.code, 'Cara').participantId;
+    const dan = mgr.joinRoom(room.code, 'Dan').participantId;
+    mgr.joinTeam(room.id, admin, 'rubis');
+    mgr.joinTeam(room.id, bob, 'rubis');
+    mgr.joinTeam(room.id, cara, 'saphir');
+    mgr.joinTeam(room.id, dan, 'saphir');
+    mgr.addSongs(room.id, admin, songs(4));
+    mgr.start(room.id, admin);
+    return { room, admin, bob, cara, dan };
+  }
+
+  it('creates a duo room and lets the admin switch mode in the lobby', () => {
+    const { room, participantId: admin } = mgr.createRoom('Alice', undefined, 'duo');
+    expect(mgr.snapshot(room.id).mode).toBe('duo');
+    mgr.setMode(room.id, admin, 'solo');
+    expect(mgr.snapshot(room.id).mode).toBe('solo');
+  });
+
+  it('caps a duo at two players', () => {
+    const { room, participantId: admin } = mgr.createRoom('Alice', undefined, 'duo');
+    const bob = mgr.joinRoom(room.code, 'Bob').participantId;
+    const cara = mgr.joinRoom(room.code, 'Cara').participantId;
+    mgr.joinTeam(room.id, admin, 'rubis');
+    mgr.joinTeam(room.id, bob, 'rubis');
+    expect(() => mgr.joinTeam(room.id, cara, 'rubis')).toThrow(RoomError);
+  });
+
+  it('counts one shared ballot per duo, and either partner can change it', () => {
+    const { room, admin, bob, cara } = duoRoom();
+    mgr.castVote(room.id, admin, 'A');
+    mgr.castVote(room.id, bob, 'B'); // partner overrides the shared ballot
+    mgr.castVote(room.id, cara, 'B');
+
+    const view = mgr.snapshot(room.id, admin);
+    expect(view.voteTally.b).toBe(2); // two duos → two votes, not four
+    expect(view.voteTally.a).toBe(0);
+    expect(view.voteTally.voters).toBe(2);
+    expect(view.myBallot).toBe('B'); // Alice sees the ballot Bob changed
+  });
+
+  it('is fully voted once every duo has a ballot', () => {
+    const { room, admin, cara, dan, bob } = duoRoom();
+    mgr.castVote(room.id, admin, 'A');
+    expect(mgr.snapshot(room.id).allVoted).toBe(false);
+    mgr.castVote(room.id, cara, 'A');
+    const snap = mgr.snapshot(room.id, dan);
+    expect(snap.allVoted).toBe(true);
+    // Every member of a voted duo counts as having voted.
+    expect(new Set(snap.votedParticipantIds)).toEqual(new Set([admin, bob, cara, dan]));
+    expect(new Set(snap.votedTeamIds)).toEqual(new Set(['rubis', 'saphir']));
+  });
+
+  it('hides other duos’ ballots but shows your own', () => {
+    const { room, admin, bob, cara } = duoRoom();
+    mgr.castVote(room.id, admin, 'A');
+    mgr.castVote(room.id, cara, 'B');
+    const bobView = mgr.snapshot(room.id, bob);
+    expect(bobView.voteTally.hidden).toBe(true);
+    expect(bobView.voteTally.a).toBe(0);
+    expect(bobView.myBallot).toBe('A'); // his own duo's ballot stays visible
+  });
+
+  it('plays a duo tournament through to a champion', () => {
+    const { room, admin, cara } = duoRoom();
+    let guard = 0;
+    while (mgr.snapshot(room.id).phase === 'in-progress') {
+      if (guard++ > 20) throw new Error('did not finish');
+      mgr.castVote(room.id, admin, 'A');
+      mgr.castVote(room.id, cara, 'A');
+      mgr.reveal(room.id, admin);
+      mgr.next(room.id, admin);
+    }
+    expect(mgr.snapshot(room.id).tournament!.championId).not.toBeNull();
+  });
+
+  it('pairs anyone without a duo when the tournament starts', () => {
+    const { room, participantId: admin } = mgr.createRoom('Alice', undefined, 'duo');
+    mgr.joinRoom(room.code, 'Bob');
+    mgr.joinRoom(room.code, 'Cara');
+    mgr.addSongs(room.id, admin, songs(2));
+    mgr.start(room.id, admin);
+    const players = mgr.snapshot(room.id).participants;
+    expect(players.every((p) => p.teamId)).toBe(true);
+    expect(new Set(players.map((p) => p.teamId)).size).toBe(2); // 3 players → 2 duos
+  });
+
+  it('locks duos once the game runs, but seats a late joiner', () => {
+    const { room, admin } = duoRoom();
+    expect(() => mgr.joinTeam(room.id, admin, 'jade')).toThrow(RoomError);
+    const eve = mgr.joinRoom(room.code, 'Eve').participantId;
+    expect(() => mgr.castVote(room.id, eve, 'A')).toThrow(RoomError); // no duo yet
+    mgr.joinTeam(room.id, eve, 'jade');
+    mgr.castVote(room.id, eve, 'A');
+    expect(mgr.snapshot(room.id, eve).myBallot).toBe('A');
+  });
+
+  it('drops a duo’s ballot when its last member leaves', () => {
+    const { room, admin, cara, dan } = duoRoom();
+    mgr.castVote(room.id, cara, 'B');
+    mgr.leaveRoom(room.id, cara);
+    expect(mgr.snapshot(room.id, admin).votedTeamIds).toContain('saphir'); // Dan remains
+    mgr.leaveRoom(room.id, dan);
+    expect(mgr.snapshot(room.id, admin).votedTeamIds).not.toContain('saphir');
+  });
+
+  it('auto-pairs on request and rejects duo actions in solo mode', () => {
+    const { room, participantId: admin } = mgr.createRoom('Alice', undefined, 'duo');
+    mgr.joinRoom(room.code, 'Bob');
+    mgr.autoPair(room.id, admin);
+    const ids = mgr.snapshot(room.id).participants.map((p) => p.teamId);
+    expect(ids[0]).toBe(ids[1]);
+
+    const solo = mgr.createRoom('Zed');
+    expect(() => mgr.joinTeam(solo.room.id, solo.participantId, 'rubis')).toThrow(RoomError);
   });
 });
