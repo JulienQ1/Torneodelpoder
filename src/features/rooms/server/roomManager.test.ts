@@ -189,6 +189,30 @@ describe('RoomManager', () => {
     expect(mgr.snapshot(room.id, bob).voteTally.a).toBe(2);
   });
 
+  it('shows every ballot to a site admin who did not create the room', () => {
+    const { room, participantId: admin } = mgr.createRoom('Alice');
+    const { participantId: bob } = mgr.joinRoom(room.code, 'Bob');
+    const { participantId: owner } = mgr.joinRoom(room.code, 'Julien');
+    mgr.addSongs(room.id, admin, songs(2));
+    mgr.start(room.id, admin);
+    mgr.castVote(room.id, admin, 'A');
+    mgr.castVote(room.id, bob, 'B');
+
+    const ownerView = mgr.snapshot(room.id, owner, { siteAdmin: true });
+    expect(ownerView.siteAdmin).toBe(true);
+    expect(ownerView.ballots).toEqual({ [admin]: 'A', [bob]: 'B' });
+    expect(ownerView.voteTally.hidden).toBe(false); // hideVotes is on by default
+    expect(ownerView.voteTally.a).toBe(1);
+
+    // Nobody else — not even the room admin — receives individual choices.
+    for (const viewer of [admin, bob, owner]) {
+      const view = mgr.snapshot(room.id, viewer);
+      expect(view.siteAdmin).toBe(false);
+      expect(view.ballots).toBeNull();
+    }
+    expect(mgr.snapshot(room.id, owner).voteTally.a).toBe(0); // redacted without the flag
+  });
+
   it('promotes a new admin when the admin leaves', () => {
     const { room, participantId: admin } = mgr.createRoom('Alice');
     const { participantId: bob } = mgr.joinRoom(room.code, 'Bob');
@@ -289,6 +313,20 @@ describe('RoomManager — duo mode', () => {
     expect(mgr.snapshot(room.id).mode).toBe('duo');
     mgr.setMode(room.id, admin, 'solo');
     expect(mgr.snapshot(room.id).mode).toBe('solo');
+  });
+
+  it('gives a site admin each player\'s shared duo ballot', () => {
+    const { room, bob, cara, dan, admin } = duoRoom();
+    mgr.castVote(room.id, bob, 'B');
+    const view = mgr.snapshot(room.id, dan, { siteAdmin: true });
+    expect(view.ballots).toEqual({ [admin]: 'B', [bob]: 'B' });
+    mgr.castVote(room.id, cara, 'A');
+    expect(mgr.snapshot(room.id, dan, { siteAdmin: true }).ballots).toEqual({
+      [admin]: 'B',
+      [bob]: 'B',
+      [cara]: 'A',
+      [dan]: 'A',
+    });
   });
 
   it('caps a duo at two players', () => {

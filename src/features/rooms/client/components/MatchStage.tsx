@@ -76,8 +76,9 @@ export function MatchStage({
   const winnerSide: 'A' | 'B' | null = revealed && !tied ? (a >= b ? 'A' : 'B') : null;
 
   // Artwork blurred for participants until they reveal it (or the admin reveals
-  // the match). The admin always sees the artwork.
-  const mediaHidden = snapshot.settings.hideMedia && !isAdmin && !revealed;
+  // the match). The room admin and the site admin always see the artwork.
+  const mediaHidden =
+    snapshot.settings.hideMedia && !isAdmin && !snapshot.siteAdmin && !revealed;
   const showVotes = !votesHidden; // server already redacted for participants
 
   async function vote(side: 'A' | 'B') {
@@ -180,6 +181,16 @@ export function MatchStage({
           onTogglePreview={() => setPreviewSide((s) => (s === 'B' ? null : 'B'))}
         />
       </div>
+
+      {/* Site owner (ADMIN_TOKEN): who voted for what, in any room. */}
+      {snapshot.ballots && (
+        <AdminBallots
+          participants={snapshot.participants}
+          ballots={snapshot.ballots}
+          titleA={songA?.title ?? 'A'}
+          titleB={songB?.title ?? 'B'}
+        />
+      )}
 
       {/* Who has voted (progress, never reveals the choice). */}
       {!revealed && (
@@ -346,6 +357,74 @@ function VoterStatus({
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Site-admin panel: each player's ballot, grouped by song. Only rendered when
+ * the server sent `ballots`, which it does for a verified ADMIN_TOKEN only.
+ */
+function AdminBallots({
+  participants,
+  ballots,
+  titleA,
+  titleB,
+}: {
+  participants: RoomSnapshot['participants'];
+  ballots: Record<string, 'A' | 'B'>;
+  titleA: string;
+  titleB: string;
+}) {
+  const bySide = { A: [] as string[], B: [] as string[] };
+  const waiting: string[] = [];
+  for (const p of participants) {
+    const side = ballots[p.id];
+    if (side) bySide[side].push(p.nickname);
+    else if (p.connected) waiting.push(p.nickname);
+  }
+  const column = (side: 'A' | 'B', title: string, names: string[]) => (
+    <div className="min-w-0 flex-1">
+      <p
+        className={
+          'truncate text-xs font-semibold ' + (side === 'A' ? 'text-brand-300' : 'text-pink-300')
+        }
+      >
+        {title} · {names.length}
+      </p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {names.length === 0 ? (
+          <span className="text-xs text-slate-500">Personne</span>
+        ) : (
+          names.map((n, i) => (
+            <span
+              key={`${n}-${i}`}
+              className={
+                'rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+                (side === 'A'
+                  ? 'bg-brand-500/15 text-brand-200'
+                  : 'bg-pink-500/15 text-pink-200')
+              }
+            >
+              {n}
+            </span>
+          ))
+        )}
+      </div>
+    </div>
+  );
+  return (
+    <div className="rounded-xl border border-amber-500/30 bg-amber-950/10 px-4 py-3">
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300/90">
+        👁 Vision admin · votes de chaque joueur
+      </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
+        {column('A', titleA, bySide.A)}
+        {column('B', titleB, bySide.B)}
+      </div>
+      {waiting.length > 0 && (
+        <p className="mt-2 text-xs text-slate-500">En attente : {waiting.join(', ')}</p>
+      )}
     </div>
   );
 }

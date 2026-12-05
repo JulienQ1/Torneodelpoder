@@ -11,7 +11,7 @@ export async function GET(
   const { code } = await params;
   const info = await loadPlaylist(code);
   if (!info) {
-    return NextResponse.json({ error: 'Playlist not found.' }, { status: 404 });
+    return NextResponse.json({ error: 'Playlist introuvable.' }, { status: 404 });
   }
   return NextResponse.json({
     code: info.code,

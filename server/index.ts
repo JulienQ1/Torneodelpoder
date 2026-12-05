@@ -49,7 +49,7 @@ async function main() {
   // Periodically evict idle rooms so memory stays bounded.
   const sweepTimer = setInterval(() => {
     const closed = roomManager.sweep();
-    for (const id of closed) io.to(id).emit('room:closed', { reason: 'Room expired.' });
+    for (const id of closed) io.to(id).emit('room:closed', { reason: 'La room a expiré après une longue inactivité.' });
   }, 1000 * 60 * 5);
   sweepTimer.unref?.();
 

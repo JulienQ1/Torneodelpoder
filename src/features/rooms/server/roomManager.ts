@@ -93,11 +93,11 @@ export class RoomManager {
 
   joinRoom(code: string, nickname: string): { room: Room; participantId: string } {
     if (typeof code !== 'string' || !code.trim()) {
-      throw new RoomError('Enter a room code.');
+      throw new RoomError('Entre le code de la room.');
     }
     const roomId = this.codeIndex.get(code.trim().toUpperCase());
     const room = roomId ? this.rooms.get(roomId) : undefined;
-    if (!room) throw new RoomError('No room found for that code.');
+    if (!room) throw new RoomError('Aucune room ne correspond à ce code.');
 
     const participantId = nanoid(12);
     room.participants[participantId] = {
@@ -115,7 +115,7 @@ export class RoomManager {
   resume(roomId: string, participantId: string): Room {
     const room = this.requireRoom(roomId);
     const p = room.participants[participantId];
-    if (!p) throw new RoomError('Your session is no longer part of this room.');
+    if (!p) throw new RoomError('Ta session ne fait plus partie de cette room.');
     p.connected = true;
     this.touch(room);
     return room;
@@ -176,7 +176,7 @@ export class RoomManager {
   } {
     const room = this.requireAdmin(roomId, actorId);
     if (room.phase !== 'lobby') {
-      throw new RoomError('Songs can only be changed before the tournament starts.');
+      throw new RoomError('Les musiques ne peuvent être modifiées qu’avant le lancement du tournoi.');
     }
     const { merged, added, duplicatesSkipped } = mergeSongs(room.songs, songs);
     room.songs = merged;
@@ -187,7 +187,7 @@ export class RoomManager {
   removeSong(roomId: string, actorId: string, songId: string): Room {
     const room = this.requireAdmin(roomId, actorId);
     if (room.phase !== 'lobby') {
-      throw new RoomError('Songs can only be changed before the tournament starts.');
+      throw new RoomError('Les musiques ne peuvent être modifiées qu’avant le lancement du tournoi.');
     }
     room.songs = room.songs.filter((s) => s.id !== songId);
     this.touch(room);
@@ -212,10 +212,10 @@ export class RoomManager {
   setVoteTimer(roomId: string, actorId: string, seconds: number | null): Room {
     const room = this.requireAdmin(roomId, actorId);
     if (room.phase !== 'lobby') {
-      throw new RoomError('The timer can only be changed before the tournament starts.');
+      throw new RoomError('Le minuteur ne peut être modifié qu’avant le lancement du tournoi.');
     }
     if (seconds !== null && (!Number.isFinite(seconds) || seconds < 5 || seconds > 600)) {
-      throw new RoomError('Pick a timer between 5 and 600 seconds, or turn it off.');
+      throw new RoomError('Choisis un minuteur entre 5 et 600 secondes, ou désactive-le.');
     }
     room.voteDurationSeconds = seconds;
     this.touch(room);
@@ -242,9 +242,9 @@ export class RoomManager {
   setMode(roomId: string, actorId: string, mode: GameMode): Room {
     const room = this.requireAdmin(roomId, actorId);
     if (room.phase !== 'lobby') {
-      throw new RoomError('The mode can only be changed before the tournament starts.');
+      throw new RoomError('Le mode ne peut être changé qu’avant le lancement du tournoi.');
     }
-    if (mode !== 'solo' && mode !== 'duo') throw new RoomError('Unknown game mode.');
+    if (mode !== 'solo' && mode !== 'duo') throw new RoomError('Mode de jeu inconnu.');
     room.mode = mode;
     this.touch(room);
     return room;
@@ -257,17 +257,17 @@ export class RoomManager {
    */
   joinTeam(roomId: string, participantId: string, teamId: string | null): Room {
     const room = this.requireRoom(roomId);
-    if (room.mode !== 'duo') throw new RoomError('Duos are only used in duo mode.');
+    if (room.mode !== 'duo') throw new RoomError('Les duos n’existent qu’en mode Duo.');
     const me = room.participants[participantId];
-    if (!me) throw new RoomError('You are not a participant of this room.');
+    if (!me) throw new RoomError('Tu ne participes pas à cette room.');
 
     if (room.phase !== 'lobby') {
-      if (me.teamId) throw new RoomError('Duos are locked once the tournament starts.');
-      if (teamId === null) throw new RoomError('Pick a duo to join.');
+      if (me.teamId) throw new RoomError('Les duos sont verrouillés une fois le tournoi lancé.');
+      if (teamId === null) throw new RoomError('Choisis un duo à rejoindre.');
     }
     if (teamId !== null && teamId !== me.teamId) {
       if (!hasFreeSeat(Object.values(room.participants), teamId)) {
-        throw new RoomError('That duo is already full.');
+        throw new RoomError('Ce duo est déjà complet.');
       }
     }
     me.teamId = teamId;
@@ -278,9 +278,9 @@ export class RoomManager {
   /** Seat every player without a duo (admin, lobby only). */
   autoPair(roomId: string, actorId: string): Room {
     const room = this.requireAdmin(roomId, actorId);
-    if (room.mode !== 'duo') throw new RoomError('Duos are only used in duo mode.');
+    if (room.mode !== 'duo') throw new RoomError('Les duos n’existent qu’en mode Duo.');
     if (room.phase !== 'lobby') {
-      throw new RoomError('Duos can only be formed before the tournament starts.');
+      throw new RoomError('Les duos se forment avant le lancement du tournoi.');
     }
     this.seatUnassigned(room);
     this.touch(room);
@@ -299,16 +299,16 @@ export class RoomManager {
   start(roomId: string, actorId: string): Room {
     const room = this.requireAdmin(roomId, actorId);
     if (room.phase !== 'lobby') {
-      throw new RoomError('The tournament has already started.');
+      throw new RoomError('Le tournoi a déjà commencé.');
     }
     if (room.songs.length < 2) {
-      throw new RoomError('Add at least 2 songs to start a tournament.');
+      throw new RoomError('Ajoute au moins 2 musiques pour lancer un tournoi.');
     }
     if (room.mode === 'duo') {
       // Anyone still without a partner is paired automatically.
       this.seatUnassigned(room);
       if (activeTeamIds(Object.values(room.participants)).length === 0) {
-        throw new RoomError('Form at least one duo to start.');
+        throw new RoomError('Forme au moins un duo pour lancer.');
       }
     }
     const generated = generateTournament(room.songs, {
@@ -329,24 +329,24 @@ export class RoomManager {
   castVote(roomId: string, participantId: string, side: 'A' | 'B'): Room {
     const room = this.requireRoom(roomId);
     if (room.phase !== 'in-progress' || !room.tournament) {
-      throw new RoomError('There is no active match to vote on.');
+      throw new RoomError('Aucun duel en cours pour voter.');
     }
     if (room.pendingTie) {
-      throw new RoomError('Voting is closed — waiting for the tie to be resolved.');
+      throw new RoomError('Vote fermé — en attente du départage de l’égalité.');
     }
     if (room.revealed) {
-      throw new RoomError('Voting is closed — the result has been revealed.');
+      throw new RoomError('Vote fermé — le résultat a été révélé.');
     }
     if (!room.participants[participantId]) {
-      throw new RoomError('You are not a participant of this room.');
+      throw new RoomError('Tu ne participes pas à cette room.');
     }
     const current = room.tournament.currentMatchId;
-    if (!current) throw new RoomError('No match is currently open for voting.');
+    if (!current) throw new RoomError('Aucun duel n’est ouvert au vote.');
 
     // Solo: one vote per player. Duo: one shared ballot per pair, which either
     // partner can set or change (the latest choice wins).
     const key = this.ballotKey(room, participantId);
-    if (!key) throw new RoomError('Join a duo to vote.');
+    if (!key) throw new RoomError('Rejoins un duo pour voter.');
     room.currentVotes[key] = side;
     this.touch(room);
     return room;
@@ -379,9 +379,9 @@ export class RoomManager {
 
   private doReveal(room: Room, force: boolean): void {
     this.requireActiveMatch(room);
-    if (room.revealed) throw new RoomError('The result is already revealed.');
+    if (room.revealed) throw new RoomError('Le résultat est déjà révélé.');
     if (!force && !this.allVoted(room)) {
-      throw new RoomError('Not everyone has voted yet.');
+      throw new RoomError('Tout le monde n’a pas encore voté.');
     }
     room.revealed = true;
     room.currentDeadline = null; // voting is closed
@@ -400,8 +400,8 @@ export class RoomManager {
   } {
     const room = this.requireAdmin(roomId, actorId);
     const match = this.requireActiveMatch(room);
-    if (!room.revealed) throw new RoomError('Reveal the votes first.');
-    if (room.pendingTie) throw new RoomError('Resolve the tie first.');
+    if (!room.revealed) throw new RoomError('Révèle d’abord les votes.');
+    if (room.pendingTie) throw new RoomError('Départage d’abord l’égalité.');
     const { a, b } = this.tally(room);
     const winnerId = (a > b ? match.songAId : match.songBId)!;
     this.pushHistory(room);
@@ -418,7 +418,7 @@ export class RoomManager {
     const room = this.requireAdmin(roomId, actorId);
     const match = this.requireActiveMatch(room);
     if (!room.revealed || !room.pendingTie) {
-      throw new RoomError('This match is not awaiting a tie-break.');
+      throw new RoomError('Ce duel n’attend pas de départage.');
     }
 
     let winnerSide: 'A' | 'B';
@@ -426,7 +426,7 @@ export class RoomManager {
       winnerSide = Math.random() < 0.5 ? 'A' : 'B';
     } else {
       if (resolution.side !== 'A' && resolution.side !== 'B') {
-        throw new RoomError('Pick a side to award the win to.');
+        throw new RoomError('Choisis le côté qui remporte le duel.');
       }
       winnerSide = resolution.side;
     }
@@ -450,7 +450,7 @@ export class RoomManager {
       return room;
     }
     const previous = room.history.pop();
-    if (!previous) throw new RoomError('There is nothing to undo.');
+    if (!previous) throw new RoomError('Rien à annuler.');
     room.tournament = previous;
     room.phase = 'in-progress';
     room.currentVotes = {};
@@ -467,10 +467,13 @@ export class RoomManager {
    * Build a snapshot tailored to a viewer. When votes are hidden and not yet
    * revealed, the A/B split is redacted server-side for non-admins (so it can't
    * be read from the wire) — but the number of votes cast stays visible.
+   * A site admin (verified ADMIN_TOKEN) additionally gets every individual
+   * ballot, whether or not they created the room.
    */
-  snapshot(roomId: string, viewerId?: string): RoomSnapshot {
+  snapshot(roomId: string, viewerId?: string, opts: { siteAdmin?: boolean } = {}): RoomSnapshot {
     const room = this.requireRoom(roomId);
-    const isAdmin = viewerId === room.adminId;
+    const siteAdmin = opts.siteAdmin === true;
+    const isAdmin = viewerId === room.adminId || siteAdmin;
     const { a, b } = this.tally(room);
     const participants = Object.values(room.participants);
     const ballotKeys = Object.keys(room.currentVotes);
@@ -505,6 +508,8 @@ export class RoomManager {
       votedParticipantIds,
       votedTeamIds: duo ? ballotKeys : [],
       myBallot: viewerKey ? (room.currentVotes[viewerKey] ?? null) : null,
+      siteAdmin,
+      ballots: siteAdmin ? this.ballotsByParticipant(room) : null,
       allVoted: this.allVoted(room),
       revealed: room.revealed,
       canGoBack: room.revealed || room.history.length > 0,
@@ -512,6 +517,17 @@ export class RoomManager {
       voteDurationSeconds: room.voteDurationSeconds,
       deadline: room.currentDeadline,
     };
+  }
+
+  /** Each participant's current ballot (their pair's in duo mode). */
+  private ballotsByParticipant(room: Room): Record<string, 'A' | 'B'> {
+    const out: Record<string, 'A' | 'B'> = {};
+    for (const p of Object.values(room.participants)) {
+      const key = this.ballotKey(room, p.id);
+      const side = key ? room.currentVotes[key] : undefined;
+      if (side) out[p.id] = side;
+    }
+    return out;
   }
 
   getRoom(roomId: string): Room | undefined {
@@ -618,24 +634,24 @@ export class RoomManager {
 
   private requireActiveMatch(room: Room) {
     if (room.phase !== 'in-progress' || !room.tournament) {
-      throw new RoomError('There is no match in progress.');
+      throw new RoomError('Aucun duel en cours.');
     }
     const id = room.tournament.currentMatchId;
     const match = id ? room.tournament.matches[id] : undefined;
-    if (!match) throw new RoomError('No match is currently active.');
+    if (!match) throw new RoomError('Aucun duel actif.');
     return match;
   }
 
   private requireRoom(roomId: string): Room {
     const room = this.rooms.get(roomId);
-    if (!room) throw new RoomError('This room no longer exists.');
+    if (!room) throw new RoomError('Cette room n’existe plus.');
     return room;
   }
 
   private requireAdmin(roomId: string, actorId: string): Room {
     const room = this.requireRoom(roomId);
     if (room.adminId !== actorId) {
-      throw new RoomError('Only the room admin can do that.');
+      throw new RoomError('Seul l’admin de la room peut faire ça.');
     }
     return room;
   }

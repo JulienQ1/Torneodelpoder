@@ -38,12 +38,12 @@ export function tokenFromRequest(req: Request): string | null {
 export function requireAdmin(req: Request): Response | null {
   if (!isAdminConfigured()) {
     return Response.json(
-      { error: 'Admin actions are disabled: set ADMIN_TOKEN on the server.' },
+      { error: 'Actions admin désactivées : configure ADMIN_TOKEN sur le serveur.' },
       { status: 503 },
     );
   }
   if (!checkAdminToken(tokenFromRequest(req))) {
-    return Response.json({ error: 'Invalid admin key.' }, { status: 401 });
+    return Response.json({ error: 'Clé admin invalide.' }, { status: 401 });
   }
   return null;
 }

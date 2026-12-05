@@ -33,7 +33,7 @@ export class SpotifyProvider implements SongProvider {
       `${OEMBED}?url=${encodeURIComponent(trackUrl)}`,
     );
     if (!res.ok) {
-      throw new ProviderError('That Spotify track could not be found.');
+      throw new ProviderError('Ce titre Spotify est introuvable.');
     }
     const data = (await res.json()) as SpotifyOEmbed;
     return {
@@ -50,8 +50,8 @@ export class SpotifyProvider implements SongProvider {
   async fetchPlaylist(id: string): Promise<SongInput[]> {
     if (!this.hasCredentials()) {
       throw new ProviderError(
-        'Importing a Spotify playlist requires SPOTIFY_CLIENT_ID and ' +
-          'SPOTIFY_CLIENT_SECRET. Individual track links work without them.',
+        'Importer une playlist Spotify nécessite SPOTIFY_CLIENT_ID et ' +
+          'SPOTIFY_CLIENT_SECRET. Les liens de titres seuls fonctionnent sans.',
       );
     }
     const token = await this.getToken();
@@ -64,7 +64,7 @@ export class SpotifyProvider implements SongProvider {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
-        throw new ProviderError('Could not read that Spotify playlist.');
+        throw new ProviderError('Impossible de lire cette playlist Spotify.');
       }
       const data = (await res.json()) as {
         next: string | null;
@@ -88,7 +88,7 @@ export class SpotifyProvider implements SongProvider {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
-      throw new ProviderError('That Spotify track could not be found.');
+      throw new ProviderError('Ce titre Spotify est introuvable.');
     }
     return this.toSong((await res.json()) as SpotifyTrack);
   }
@@ -121,7 +121,7 @@ export class SpotifyProvider implements SongProvider {
       body: 'grant_type=client_credentials',
     });
     if (!res.ok) {
-      throw new ProviderError('Spotify authentication failed.', false);
+      throw new ProviderError('Échec de l’authentification Spotify.', false);
     }
     const data = (await res.json()) as { access_token: string; expires_in: number };
     this.token = {

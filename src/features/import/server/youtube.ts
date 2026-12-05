@@ -42,7 +42,7 @@ export class YouTubeProvider implements SongProvider {
     );
     if (!res.ok) {
       throw new ProviderError(
-        'That YouTube video could not be found or is private.',
+        'Cette vidéo YouTube est introuvable ou privée.',
       );
     }
     const data = (await res.json()) as YtOEmbed;
@@ -86,7 +86,7 @@ export class YouTubeProvider implements SongProvider {
       const res = await fetch(`${DATA_API}/playlistItems?${params.toString()}`);
       if (!res.ok) {
         throw new ProviderError(
-          'Could not read that YouTube playlist (it may be private).',
+          'Impossible de lire cette playlist YouTube (elle est peut-être privée).',
         );
       }
       const data = (await res.json()) as {
@@ -158,13 +158,13 @@ export class YouTubeProvider implements SongProvider {
         signal: controller.signal,
       });
       if (!res.ok) {
-        throw new ProviderError('Could not open that YouTube playlist.');
+        throw new ProviderError('Impossible d’ouvrir cette playlist YouTube.');
       }
       html = await res.text();
     } catch (err) {
       if (err instanceof ProviderError) throw err;
       throw new ProviderError(
-        'Could not reach YouTube to read that playlist. Paste individual video links instead.',
+        'YouTube est injoignable pour lire cette playlist. Colle plutôt les liens des vidéos une par une.',
       );
     } finally {
       clearTimeout(timer);
@@ -173,8 +173,8 @@ export class YouTubeProvider implements SongProvider {
     const songs = parsePlaylistPage(html);
     if (songs.length === 0) {
       throw new ProviderError(
-        'Could not read that playlist automatically (it may be private, empty, or an ' +
-          'auto-generated mix). Paste individual video links, or set a YOUTUBE_API_KEY.',
+        'Impossible de lire cette playlist automatiquement (privée, vide ou mix ' +
+          'généré automatiquement ?). Colle les liens des vidéos, ou configure YOUTUBE_API_KEY.',
       );
     }
     return songs;

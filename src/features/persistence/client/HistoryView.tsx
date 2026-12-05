@@ -7,25 +7,7 @@ import type { ArchivedSummary } from '@/features/persistence/server/tournamentAr
 import { Button, Card, Input, SectionLabel } from '@/shared/components/ui';
 import GradientText from '@/shared/components/reactbits/TextAnimations/GradientText';
 import { MODE_THEMES } from '@/features/teams/client/modeTheme';
-
-const TOKEN_KEY = 'torneo.adminToken';
-
-function loadToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveToken(token: string | null): void {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* storage unavailable — admin mode just won't persist */
-  }
-}
+import { loadAdminToken, saveAdminToken } from './adminToken';
 
 /**
  * Tournament history, with a site-admin mode (unlocked by ADMIN_TOKEN) that
@@ -47,7 +29,7 @@ export function HistoryView({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => setToken(loadToken()), []);
+  useEffect(() => setToken(loadAdminToken()), []);
 
   const isAdmin = adminAvailable && Boolean(token);
 
@@ -63,19 +45,19 @@ export function HistoryView({
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? 'Clé admin invalide.');
       }
-      saveToken(keyInput.trim());
+      saveAdminToken(keyInput.trim());
       setToken(keyInput.trim());
       setShowLogin(false);
       setKeyInput('');
     } catch (e) {
-      setError((e as Error).message === 'Invalid admin key.' ? 'Clé admin invalide.' : (e as Error).message);
+      setError((e as Error).message);
     } finally {
       setBusy(null);
     }
   }
 
   function lock() {
-    saveToken(null);
+    saveAdminToken(null);
     setToken(null);
   }
 
@@ -152,7 +134,7 @@ export function HistoryView({
       {isAdmin && (
         <Card className="mb-6 flex flex-wrap items-center justify-between gap-3 border-rose-500/30 bg-rose-950/20 p-4">
           <p className="text-sm text-rose-100">
-            🛠️ Mode admin actif — tu peux supprimer des tournois de l’historique.
+            🛠️ Mode admin actif — tu peux supprimer des tournois, et tu vois le vote de chaque joueur dans toutes les rooms.
           </p>
           <div className="flex gap-2">
             {tournaments.length > 0 && (

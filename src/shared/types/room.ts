@@ -116,6 +116,17 @@ export interface RoomSnapshot {
    * ballot in duo mode — so a teammate's change shows up live.
    */
   myBallot: 'A' | 'B' | null;
+  /**
+   * True when this viewer's connection proved site-owner rights (ADMIN_TOKEN).
+   * The site admin sees every ballot, in any room, even when votes are hidden.
+   */
+  siteAdmin: boolean;
+  /**
+   * Site admin only: each participant's current ballot, keyed by participant id
+   * (in duo mode, both members carry their pair's shared ballot). Always null
+   * for everyone else, so individual choices never reach other players.
+   */
+  ballots: Record<string, 'A' | 'B'> | null;
   /** True when every voter (connected player, or active pair in duo) has voted. */
   allVoted: boolean;
   /** Whether the current match's result has been revealed. */

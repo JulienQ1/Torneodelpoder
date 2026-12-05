@@ -141,7 +141,10 @@ guarded by a secret only the site owner knows:
    Each tournament gets a **🗑 Supprimer** button, plus **Tout supprimer**.
 
 The key is remembered in that browser's `localStorage` until you click
-**Verrouiller**. Without `ADMIN_TOKEN` set, the Admin button doesn't appear and
+**Verrouiller**. While it is, every room you join from that browser shows a
+**👁 Vision admin** panel with each player's vote (and the unhidden tally),
+even in rooms you didn't create. The room sends the key once per connection
+(`admin:auth` socket event); other players never receive individual ballots. Without `ADMIN_TOKEN` set, the Admin button doesn't appear and
 the delete endpoints answer `503`.
 
 Deleting a tournament removes its room, bracket, rounds, matches and votes. The
