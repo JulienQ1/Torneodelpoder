@@ -241,6 +241,36 @@ Three features build directly on the seams above:
 - **Audio preview.** `AudioPreview` embeds each provider's official iframe
   player, so voters can hear a track before voting. No keys required.
 
+## 7b. Game modes: Solo and Duo
+
+A room has a `mode` (`'solo' | 'duo'`), chosen on the home page and switchable
+by the admin in the lobby.
+
+- **Solo** — one ballot per player (the original behaviour).
+- **Duo** — players pair up; **each pair has one shared ballot** that either
+  partner can set or change (the latest choice wins), and both see it live.
+  A match is decided by duo ballots, so 4 duos = 4 votes; ties use the normal
+  tie-break.
+
+The whole vote pipeline (reveal, go-back, timer, ranking, hidden votes) is mode
+agnostic because of one seam: `RoomManager.ballotKey()` maps a voter to the key
+their ballot is stored under — their participant id in solo, their **team id**
+in duo. `currentVotes`, the tally, `allVoted` and the persisted per-match vote
+counts all work on those keys unchanged.
+
+Team rules live in the pure `features/teams/domain/teams.ts` (tested): an
+8-colour gemstone palette (Rubis, Saphir, Émeraude, Topaze, …), `TEAM_SIZE = 2`
+(trios are a one-line change), seat capacity, and `autoAssignTeams`, which
+completes half-filled duos before opening new ones. Anyone without a partner is
+seated automatically when the tournament starts; duos lock once it runs, except
+that a late joiner may take a free seat. The per-viewer snapshot adds
+`myBallot` (your own / your pair's ballot), so hidden-votes mode still lets a
+pair see its own choice while other pairs' stay hidden.
+
+Each mode has its own visual identity (`features/teams/client/modeTheme.ts`):
+Solo keeps violet → pink, Duo uses cyan → emerald so it never collides with the
+gem colours or the violet/pink match sides.
+
 ## 8. Testing strategy
 
 - **Domain** (`suddenDeath`, `bracket`): exhaustive — spec examples, conservation

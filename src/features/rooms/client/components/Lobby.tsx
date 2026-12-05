@@ -9,6 +9,9 @@ import { PlaylistTools } from './PlaylistTools';
 import { SongList } from './SongList';
 import { ParticipantList } from './ParticipantList';
 import { SuddenDeathPreview } from './SuddenDeathPreview';
+import { DuoPanel } from '@/features/teams/client/DuoPanel';
+import { MODE_THEMES } from '@/features/teams/client/modeTheme';
+import type { GameMode } from '@/features/teams/domain/teams';
 
 export function Lobby({
   snapshot,
@@ -59,6 +62,16 @@ export function Lobby({
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="space-y-6">
+        {snapshot.mode === 'duo' && (
+          <DuoPanel
+            participants={snapshot.participants}
+            meId={controller.participantId}
+            isAdmin={isAdmin}
+            onJoin={actions.joinTeam}
+            onAutoPair={actions.autoPair}
+          />
+        )}
+
         {isAdmin ? (
           <Card className="p-5">
             <h2 className="mb-4 text-lg font-semibold">Build your playlist</h2>
@@ -97,6 +110,35 @@ export function Lobby({
         />
 
         <SuddenDeathPreview songCount={snapshot.songs.length} />
+
+        {isAdmin && (
+          <Card className="space-y-2 p-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+              Mode de jeu
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(['solo', 'duo'] as GameMode[]).map((m) => {
+                const theme = MODE_THEMES[m];
+                const active = snapshot.mode === m;
+                return (
+                  <button
+                    key={m}
+                    onClick={() => actions.setMode(m).catch(() => undefined)}
+                    className={
+                      'rounded-lg px-3 py-2 text-sm font-semibold transition ' +
+                      (active
+                        ? `${theme.badgeClass} text-white shadow-lg`
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700')
+                    }
+                  >
+                    {theme.emoji} {theme.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-500">{MODE_THEMES[snapshot.mode].tagline}</p>
+          </Card>
+        )}
 
         {isAdmin && (
           <Card className="space-y-3 p-4">

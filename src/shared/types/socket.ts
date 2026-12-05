@@ -1,5 +1,5 @@
 import type { Song, SongInput } from './song';
-import type { RoomSettings, RoomSnapshot, TieBreakRequest } from './room';
+import type { GameMode, RoomSettings, RoomSnapshot, TieBreakRequest } from './room';
 
 /**
  * The typed Socket.IO contract shared by client and server.
@@ -22,7 +22,7 @@ export interface ImportResult {
 /** Events the client emits to the server. */
 export interface ClientToServerEvents {
   'room:create': (
-    payload: { nickname: string; title?: string },
+    payload: { nickname: string; title?: string; mode?: GameMode },
     ack: (res: Ack<{ roomId: string; participantId: string }>) => void,
   ) => void;
 
@@ -82,6 +82,21 @@ export interface ClientToServerEvents {
     payload: { roomId: string; seconds: number | null },
     ack: (res: Ack) => void,
   ) => void;
+
+  /** Admin switches between solo and duo play (lobby only). */
+  'room:setMode': (
+    payload: { roomId: string; mode: GameMode },
+    ack: (res: Ack) => void,
+  ) => void;
+
+  /** Duo mode: the caller joins a duo (teamId) or leaves theirs (null). */
+  'team:join': (
+    payload: { roomId: string; teamId: string | null },
+    ack: (res: Ack) => void,
+  ) => void;
+
+  /** Duo mode: admin seats every player who has no duo yet (lobby only). */
+  'team:autoPair': (payload: { roomId: string }, ack: (res: Ack) => void) => void;
 
   /** Admin updates presentation settings (hide votes/media, bracket visibility). */
   'room:setSettings': (

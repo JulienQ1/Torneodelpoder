@@ -1,6 +1,7 @@
 import type { Participant } from '@/shared/types/room';
 import { Card } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/cn';
+import { TeamBadge } from '@/features/teams/client/TeamBadge';
 
 export function ParticipantList({
   participants,
@@ -27,6 +28,7 @@ export function ParticipantList({
               )}
               title={p.connected ? 'Online' : 'Offline'}
             />
+            <TeamBadge teamId={p.teamId} compact />
             <span className="truncate text-slate-200">
               {p.nickname}
               {p.id === meId && <span className="text-slate-500"> (you)</span>}

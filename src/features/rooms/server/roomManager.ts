@@ -14,6 +14,12 @@ import {
   startTournament,
 } from '@/features/tournament/domain/bracket';
 import { dedupeSongs, mergeSongs } from '@/features/import/server/importService';
+import {
+  activeTeamIds,
+  autoAssignTeams,
+  hasFreeSeat,
+  type GameMode,
+} from '@/features/teams/domain/teams';
 
 /** Unambiguous alphabet (no 0/O/1/I) for human-typeable join codes. */
 const codeAlphabet = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 4);
@@ -42,7 +48,11 @@ export class RoomManager {
 
   // ---- Lifecycle ---------------------------------------------------------
 
-  createRoom(nickname: string, title?: string): { room: Room; participantId: string } {
+  createRoom(
+    nickname: string,
+    title?: string,
+    mode: GameMode = 'solo',
+  ): { room: Room; participantId: string } {
     const roomId = nanoid(12);
     const participantId = nanoid(12);
     const code = this.uniqueCode();
@@ -52,6 +62,7 @@ export class RoomManager {
       nickname: cleanNickname(nickname),
       isAdmin: true,
       connected: true,
+      teamId: null,
     };
 
     const now = Date.now();
@@ -59,6 +70,7 @@ export class RoomManager {
       id: roomId,
       code,
       phase: 'lobby',
+      mode: mode === 'duo' ? 'duo' : 'solo',
       adminId: participantId,
       participants: { [participantId]: admin },
       songs: [],
@@ -80,6 +92,9 @@ export class RoomManager {
   }
 
   joinRoom(code: string, nickname: string): { room: Room; participantId: string } {
+    if (typeof code !== 'string' || !code.trim()) {
+      throw new RoomError('Enter a room code.');
+    }
     const roomId = this.codeIndex.get(code.trim().toUpperCase());
     const room = roomId ? this.rooms.get(roomId) : undefined;
     if (!room) throw new RoomError('No room found for that code.');
@@ -90,6 +105,7 @@ export class RoomManager {
       nickname: cleanNickname(nickname),
       isAdmin: false,
       connected: true,
+      teamId: null,
     };
     this.touch(room);
     return { room, participantId };
@@ -119,8 +135,16 @@ export class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return null;
 
+    const leaving = room.participants[participantId];
     delete room.participants[participantId];
     delete room.currentVotes[participantId];
+    // Duo: drop the pair's shared ballot once its last member is gone.
+    if (
+      leaving?.teamId &&
+      !Object.values(room.participants).some((p) => p.teamId === leaving.teamId)
+    ) {
+      delete room.currentVotes[leaving.teamId];
+    }
 
     const remaining = Object.values(room.participants);
     if (remaining.length === 0) {
@@ -212,6 +236,64 @@ export class RoomManager {
     return room;
   }
 
+  // ---- Duo mode ------------------------------------------------------------
+
+  /** Switch between solo and duo play (admin, lobby only). */
+  setMode(roomId: string, actorId: string, mode: GameMode): Room {
+    const room = this.requireAdmin(roomId, actorId);
+    if (room.phase !== 'lobby') {
+      throw new RoomError('The mode can only be changed before the tournament starts.');
+    }
+    if (mode !== 'solo' && mode !== 'duo') throw new RoomError('Unknown game mode.');
+    room.mode = mode;
+    this.touch(room);
+    return room;
+  }
+
+  /**
+   * A player picks (or, with null, leaves) a duo. Free choice in the lobby;
+   * once the tournament runs, duos are locked and only a player without a duo
+   * (e.g. a late joiner) may take a free seat.
+   */
+  joinTeam(roomId: string, participantId: string, teamId: string | null): Room {
+    const room = this.requireRoom(roomId);
+    if (room.mode !== 'duo') throw new RoomError('Duos are only used in duo mode.');
+    const me = room.participants[participantId];
+    if (!me) throw new RoomError('You are not a participant of this room.');
+
+    if (room.phase !== 'lobby') {
+      if (me.teamId) throw new RoomError('Duos are locked once the tournament starts.');
+      if (teamId === null) throw new RoomError('Pick a duo to join.');
+    }
+    if (teamId !== null && teamId !== me.teamId) {
+      if (!hasFreeSeat(Object.values(room.participants), teamId)) {
+        throw new RoomError('That duo is already full.');
+      }
+    }
+    me.teamId = teamId;
+    this.touch(room);
+    return room;
+  }
+
+  /** Seat every player without a duo (admin, lobby only). */
+  autoPair(roomId: string, actorId: string): Room {
+    const room = this.requireAdmin(roomId, actorId);
+    if (room.mode !== 'duo') throw new RoomError('Duos are only used in duo mode.');
+    if (room.phase !== 'lobby') {
+      throw new RoomError('Duos can only be formed before the tournament starts.');
+    }
+    this.seatUnassigned(room);
+    this.touch(room);
+    return room;
+  }
+
+  private seatUnassigned(room: Room): void {
+    for (const [pid, teamId] of autoAssignTeams(Object.values(room.participants))) {
+      const p = room.participants[pid];
+      if (p) p.teamId = teamId;
+    }
+  }
+
   // ---- Tournament control ------------------------------------------------
 
   start(roomId: string, actorId: string): Room {
@@ -221,6 +303,13 @@ export class RoomManager {
     }
     if (room.songs.length < 2) {
       throw new RoomError('Add at least 2 songs to start a tournament.');
+    }
+    if (room.mode === 'duo') {
+      // Anyone still without a partner is paired automatically.
+      this.seatUnassigned(room);
+      if (activeTeamIds(Object.values(room.participants)).length === 0) {
+        throw new RoomError('Form at least one duo to start.');
+      }
     }
     const generated = generateTournament(room.songs, {
       id: room.id,
@@ -254,7 +343,11 @@ export class RoomManager {
     const current = room.tournament.currentMatchId;
     if (!current) throw new RoomError('No match is currently open for voting.');
 
-    room.currentVotes[participantId] = side; // one vote per participant (overwrites)
+    // Solo: one vote per player. Duo: one shared ballot per pair, which either
+    // partner can set or change (the latest choice wins).
+    const key = this.ballotKey(room, participantId);
+    if (!key) throw new RoomError('Join a duo to vote.');
+    room.currentVotes[key] = side;
     this.touch(room);
     return room;
   }
@@ -379,27 +472,39 @@ export class RoomManager {
     const room = this.requireRoom(roomId);
     const isAdmin = viewerId === room.adminId;
     const { a, b } = this.tally(room);
-    const votedIds = Object.keys(room.currentVotes);
-    const connected = Object.values(room.participants).filter((p) => p.connected);
+    const participants = Object.values(room.participants);
+    const ballotKeys = Object.keys(room.currentVotes);
+    const duo = room.mode === 'duo';
+    const voters = duo
+      ? activeTeamIds(participants).length
+      : participants.filter((p) => p.connected).length;
+    // Who counts as "has voted": the player (solo) or anyone whose pair voted (duo).
+    const votedParticipantIds = duo
+      ? participants.filter((p) => p.teamId && room.currentVotes[p.teamId]).map((p) => p.id)
+      : ballotKeys;
+    const viewerKey = viewerId ? this.ballotKey(room, viewerId) : null;
     const votesHidden = room.settings.hideVotes && !room.revealed && !isAdmin;
 
     return {
       id: room.id,
       code: room.code,
       phase: room.phase,
+      mode: room.mode,
       adminId: room.adminId,
-      participants: Object.values(room.participants),
+      participants,
       songs: room.songs,
       tournament: room.tournament,
       settings: room.settings,
       voteTally: {
         a: votesHidden ? 0 : a,
         b: votesHidden ? 0 : b,
-        votedCount: votedIds.length,
-        voters: connected.length,
+        votedCount: ballotKeys.length,
+        voters,
         hidden: votesHidden,
       },
-      votedParticipantIds: votedIds,
+      votedParticipantIds,
+      votedTeamIds: duo ? ballotKeys : [],
+      myBallot: viewerKey ? (room.currentVotes[viewerKey] ?? null) : null,
       allVoted: this.allVoted(room),
       revealed: room.revealed,
       canGoBack: room.revealed || room.history.length > 0,
@@ -469,11 +574,29 @@ export class RoomManager {
         : null;
   }
 
-  /** True when every connected participant has cast a vote this match. */
+  /**
+   * True when every voter has a ballot in: each connected player (solo), or
+   * each pair with at least one connected member (duo).
+   */
   private allVoted(room: Room): boolean {
-    const connected = Object.values(room.participants).filter((p) => p.connected);
-    if (connected.length === 0) return false;
-    return connected.every((p) => room.currentVotes[p.id] !== undefined);
+    const participants = Object.values(room.participants);
+    const keys =
+      room.mode === 'duo'
+        ? activeTeamIds(participants)
+        : participants.filter((p) => p.connected).map((p) => p.id);
+    if (keys.length === 0) return false;
+    return keys.every((k) => room.currentVotes[k] !== undefined);
+  }
+
+  /**
+   * The key a participant's ballot is stored under: their own id in solo mode,
+   * their pair's team id in duo mode (null when they have no duo yet).
+   */
+  private ballotKey(room: Room, participantId: string): string | null {
+    const p = room.participants[participantId];
+    if (!p) return null;
+    if (room.mode === 'duo') return p.teamId;
+    return p.id;
   }
 
   /** Save the current tournament state so the admin can "go back". */

@@ -1,7 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RoomSettings, RoomSnapshot, TieBreakRequest } from '@/shared/types/room';
+import type {
+  GameMode,
+  RoomSettings,
+  RoomSnapshot,
+  TieBreakRequest,
+} from '@/shared/types/room';
 import type { ImportResult } from '@/shared/types/socket';
 import { emitAck, getSocket } from './socket';
 import { loadSession } from './session';
@@ -28,6 +33,9 @@ export interface RoomController {
     loadPlaylist: (code: string) => Promise<ImportResult>;
     setVoteTimer: (seconds: number | null) => Promise<void>;
     setSettings: (settings: Partial<RoomSettings>) => Promise<void>;
+    setMode: (mode: GameMode) => Promise<void>;
+    joinTeam: (teamId: string | null) => Promise<void>;
+    autoPair: () => Promise<void>;
     start: () => Promise<void>;
     reveal: (force?: boolean) => Promise<void>;
     next: () => Promise<void>;
@@ -137,6 +145,14 @@ export function useRoomSocket(roomId: string): RoomController {
         'room:setSettings',
         { roomId, settings },
       ),
+    setMode: (mode: GameMode) =>
+      emitAck<[{ roomId: string; mode: GameMode }], void>('room:setMode', { roomId, mode }),
+    joinTeam: (teamId: string | null) =>
+      emitAck<[{ roomId: string; teamId: string | null }], void>('team:join', {
+        roomId,
+        teamId,
+      }),
+    autoPair: () => emitAck<[{ roomId: string }], void>('team:autoPair', { roomId }),
     start: () => emitAck<[{ roomId: string }], void>('tournament:start', { roomId }),
     reveal: (force?: boolean) =>
       emitAck<[{ roomId: string; force?: boolean }], void>('tournament:reveal', {
